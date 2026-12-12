@@ -24,6 +24,23 @@ services:
       - ./data/posters:/data/posters
     command: ["python3", "-u", "/bridge/posters.py"]
 
+  # Registrazioni audio-video (pulsante Registra e menu Archivio)
+  recorder:
+    image: alexxit/go2rtc:1.10.0          # stessa immagine di go2rtc: ha gia' python e ffmpeg
+    container_name: webcam-hub-recorder
+    restart: unless-stopped
+    network_mode: host
+    stop_grace_period: 15s
+    environment:
+      TZ: Europe/Rome           # orari dei filmati all'ora italiana
+      REC_MAX_GB: "5"           # spazio massimo per i filmati: oltre, si cancellano i piu' vecchi
+      REC_KEEP_DAYS: "30"       # i filmati piu' vecchi di 30 giorni si cancellano da soli
+      REC_MAX_MINUTES: "60"     # ogni registrazione si ferma da sola dopo un'ora
+    volumes:
+      - ./bridge:/bridge:ro
+      - ./data/recordings:/data/recordings
+    entrypoint: ["python3", "-u", "/bridge/recorder.py"]
+
   # Ponte per Netatmo (si attiva solo se nel file .env ci sono le chiavi Netatmo)
   netatmo:
     image: python:3.13-alpine

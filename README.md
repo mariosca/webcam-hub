@@ -110,3 +110,13 @@ Il collegamento resta salvato in `data/blink/blink.json` (solo sul server).
   se WebRTC non va, la griglia passa da sola a HLS, che Safari riproduce sempre.
 - La web app e' nella cartella `web/`: HTML, CSS e JavaScript semplici, senza strumenti di compilazione.
 - Quando l'app va in secondo piano i video si chiudono, per risparmiare batteria e banda.
+
+## Registrazioni e archivio
+
+Nella vista ingrandita di una telecamera c'è il pulsante **Registra**: il filmato (audio e video)
+si salva sul server in `data/recordings/<giorno>/`. La registrazione continua anche se chiudi l'app
+e si ferma da sola dopo un'ora. Il pulsante **Archivio** in alto mostra i filmati divisi per giorno,
+da guardare, scaricare o eliminare.
+
+Limiti (in `docker-compose.yml`, servizio `recorder`): al massimo 5 GB di filmati e 30 giorni;
+oltre, i filmati più vecchi si cancellano da soli.

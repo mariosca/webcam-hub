@@ -11,6 +11,7 @@ const zoomVideo = document.getElementById('zoom-video');
 const players = new Map();      // nome -> { close() }
 let streamNames = [];
 let zoomPlayer = null;
+let zoomSrc = null;
 
 // ---------- Riproduzione ----------
 
@@ -241,6 +242,8 @@ async function openZoom(name) {
   document.getElementById('zoom-audio').textContent = 'Audio';
   zoom.hidden = false;
   zoomName = name;
+  zoomSrc = src;
+  refreshRec();
   stopAll();                       // libera banda e batteria mentre guardi una sola telecamera
   zoomPlayer = await play(zoomVideo, src, () => {});
 }
@@ -248,6 +251,8 @@ async function openZoom(name) {
 function closeZoom() {
   if (zoomName) savePoster(zoomName, zoomVideo);
   zoomName = null;
+  zoomSrc = null;
+  clearInterval(recTimer);
   if (zoomPlayer) { zoomPlayer.close(); zoomPlayer = null; }
   zoom.hidden = true;
   startAll();
@@ -258,6 +263,141 @@ document.getElementById('zoom-audio').addEventListener('click', (e) => {
   zoomVideo.muted = !zoomVideo.muted;
   e.target.textContent = zoomVideo.muted ? 'Audio' : 'Muto';
   zoomVideo.play().catch(() => {});
+});
+
+// ---------- Registrazione ----------
+// Il filmato si registra sul server: continua anche se chiudi l'app, finche' non premi Ferma
+// (o al massimo per un'ora).
+
+function recURL(path) { return `${location.protocol}//${location.hostname}:8095${path}`; }
+const recBtn = document.getElementById('zoom-rec');
+let recTimer = null;
+
+function fmtTime(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+}
+
+async function refreshRec() {
+  clearInterval(recTimer);
+  recBtn.classList.remove('on');
+  recBtn.querySelector('.rec-text').textContent = 'Registra';
+  recBtn.disabled = false;
+  if (!zoomSrc) return;
+  try {
+    const status = await (await fetch(recURL('/rec/status'))).json();
+    const startedAt = status[zoomSrc];
+    if (!startedAt || zoom.hidden) return;
+    const t0 = new Date(startedAt).getTime();
+    recBtn.classList.add('on');
+    const tick = () => { recBtn.querySelector('.rec-text').textContent = 'Ferma ' + fmtTime((Date.now() - t0) / 1000); };
+    tick();
+    recTimer = setInterval(tick, 1000);
+  } catch (e) { recBtn.disabled = true; recBtn.querySelector('.rec-text').textContent = 'Registra n/d'; }
+}
+
+recBtn.addEventListener('click', async () => {
+  if (!zoomSrc) return;
+  const action = recBtn.classList.contains('on') ? 'stop' : 'start';
+  recBtn.disabled = true;
+  try {
+    const r = await fetch(recURL(`/rec/${action}?name=${encodeURIComponent(zoomSrc)}`), { method: 'POST' });
+    if (!r.ok) throw new Error();
+  } catch (e) { alertBar('Registrazione non riuscita'); }
+  await refreshRec();
+});
+
+function alertBar(text) {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+// ---------- Archivio ----------
+
+const archive = document.getElementById('archive');
+const archiveList = document.getElementById('archive-list');
+const player = document.getElementById('player');
+const playerVideo = document.getElementById('player-video');
+let playerId = null;
+
+function fmtSize(b) { return b > 1e9 ? (b / 1e9).toFixed(1) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB'; }
+function fmtDay(d) {
+  const date = new Date(d + 'T12:00:00');
+  const today = new Date(); const ieri = new Date(Date.now() - 86400000);
+  if (date.toDateString() === today.toDateString()) return 'Oggi';
+  if (date.toDateString() === ieri.toDateString()) return 'Ieri';
+  const t = date.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+async function openArchive() {
+  archive.hidden = false;
+  archiveList.innerHTML = '<p class="sheet-info">Caricamento...</p>';
+  let data;
+  try { data = await (await fetch(recURL('/rec/list'), { cache: 'no-store' })).json(); }
+  catch (e) { archiveList.innerHTML = '<p class="sheet-info">L\'archivio non risponde.</p>'; return; }
+  document.getElementById('archive-info').textContent =
+    `Spazio usato ${fmtSize(data.used)} su ${fmtSize(data.max)}. I filmati più vecchi di ${data.keep_days} giorni si cancellano da soli.`;
+  archiveList.innerHTML = '';
+  if (!data.days.length) { archiveList.innerHTML = '<p class="sheet-info">Nessun filmato registrato.</p>'; return; }
+  for (const day of data.days) {
+    const h = document.createElement('h3');
+    h.className = 'day';
+    h.textContent = fmtDay(day.date);
+    archiveList.appendChild(h);
+    const box = document.createElement('div');
+    box.className = 'list';
+    for (const it of day.items) {
+      const row = document.createElement('button');
+      row.className = 'row';
+      const ora = it.start ? it.start.slice(11, 16) : '';
+      const cam = label((it.cam || '').replace(/_hd$/, ''));
+      const dur = it.recording ? 'in registrazione...' : (it.seconds != null ? fmtTime(it.seconds) : '') + ' · ' + fmtSize(it.size);
+      row.innerHTML = '<span class="row-icon">▶</span><span class="row-main"><b></b><small></small></span><span class="row-time"></span>';
+      row.querySelector('b').textContent = cam;
+      row.querySelector('small').textContent = dur;
+      row.querySelector('.row-time').textContent = ora;
+      if (it.recording) {
+        row.classList.add('recording');
+        row.querySelector('.row-icon').textContent = '■';
+        row.querySelector('small').textContent = 'in registrazione · tocca per fermare';
+        row.addEventListener('click', async () => {
+          await fetch(recURL('/rec/stop?name=' + encodeURIComponent(it.cam)), { method: 'POST' }).catch(() => {});
+          openArchive();
+        });
+      } else {
+        row.addEventListener('click', () => openPlayer(it.id, cam + ' · ' + fmtDay(day.date) + ' ' + ora));
+      }
+      box.appendChild(row);
+    }
+    archiveList.appendChild(box);
+  }
+}
+
+function openPlayer(id, title) {
+  playerId = id;
+  document.getElementById('player-name').textContent = title;
+  const url = recURL('/rec/file/' + id + '.mp4');
+  document.getElementById('player-download').href = url + '?download=1';
+  playerVideo.src = url;
+  player.hidden = false;
+  playerVideo.play().catch(() => {});
+}
+function closePlayer() { playerVideo.pause(); playerVideo.removeAttribute('src'); playerVideo.load(); player.hidden = true; playerId = null; }
+
+document.getElementById('archive-open').addEventListener('click', openArchive);
+document.getElementById('archive-close').addEventListener('click', () => { archive.hidden = true; });
+document.getElementById('player-close').addEventListener('click', closePlayer);
+document.getElementById('player-delete').addEventListener('click', async () => {
+  if (!playerId || !confirm('Eliminare questo filmato? Non si potrà recuperare.')) return;
+  const id = playerId;
+  closePlayer();
+  try { await fetch(recURL('/rec/file/' + id), { method: 'DELETE' }); } catch (e) { alertBar('Eliminazione non riuscita'); }
+  openArchive();
 });
 
 // ---------- Layout ----------
