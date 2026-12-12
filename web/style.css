@@ -32,3 +32,13 @@ button.on { background: #eee; color: #000; }
 .tile .poster:not([src]) { display: none; }
 .luogo { grid-column: 1 / -1; margin: 14px 2px 2px; font-size: 15px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #9aa3ad; }
 .luogo:first-child { margin-top: 4px; }
+
+/* Colori scelti da Mario: sfondo rosa, luoghi in rosso */
+:root { color-scheme: light; }
+html, body { background: #f9d5e0; color: #3a1a24; }
+h1 { color: #3a1a24; }
+header button { color: #3a1a24; background: #fff0f4; border-color: #e6a7bb; }
+header button.on { background: #c8102e; color: #fff; border-color: #c8102e; }
+#message { color: #6b3a4a; }
+.luogo { color: #c8102e; font-weight: 700; }
+.tile .label { color: #fff; text-shadow: 0 1px 2px #000; }
