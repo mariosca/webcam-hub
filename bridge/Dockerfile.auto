@@ -1,0 +1,5 @@
+FROM python:3.13-slim
+RUN pip install --no-cache-dir "opencv-python-headless<5" "numpy<3"
+# Rete MobileNet-SSD (riconosce auto, moto, bus): circa 23 MB
+ADD https://raw.githubusercontent.com/chuanqi305/MobileNet-SSD/master/deploy.prototxt /model/deploy.prototxt
+ADD https://raw.githubusercontent.com/chuanqi305/MobileNet-SSD/master/mobilenet_iter_73000.caffemodel /model/mobilenet_iter_73000.caffemodel

@@ -59,7 +59,7 @@ def write_meta(path, meta):
     os.replace(tmp, path[:-4] + ".json")
 
 
-def start(name):
+def start(name, seconds=None, label=None):
     with lock:
         if name in active:
             return active[name]["start"]
@@ -74,9 +74,9 @@ def start(name):
            "-rtsp_transport", "tcp", "-timeout", "15000000", "-i", src,
            "-map", "0:v:0", "-map", "0:a:0?",
            "-c:v", "copy", "-c:a", "aac", "-b:a", "64k",
-           "-t", str(MAX_MINUTES * 60), "-movflags", "+faststart", path]
+           "-t", str(min(int(seconds or MAX_MINUTES * 60), MAX_MINUTES * 60)), "-movflags", "+faststart", path]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
-    meta = {"cam": name, "start": now.isoformat(timespec="seconds"), "seconds": None}
+    meta = {"cam": name, "start": now.isoformat(timespec="seconds"), "seconds": None, "label": label}
     write_meta(path, meta)
     with lock:
         active[name] = {"proc": proc, "path": path, "start": meta["start"], "t0": time.time()}
@@ -159,7 +159,7 @@ def recordings():
                 meta = {"cam": f[7:-4], "start": None, "seconds": None}
             days.setdefault(day, []).append({
                 "id": f"{day}/{f[:-4]}", "cam": meta.get("cam"), "start": meta.get("start"),
-                "seconds": meta.get("seconds"), "size": os.path.getsize(p),
+                "seconds": meta.get("seconds"), "size": os.path.getsize(p), "label": meta.get("label"),
                 "recording": meta.get("seconds") is None and any(a["path"] == p for a in active.values()),
             })
     return days
@@ -248,7 +248,10 @@ class Handler(BaseHTTPRequestHandler):
         name = self.query_name()
         try:
             if path == "/rec/start" and name:
-                return self.send_json({"ok": True, "start": start(name)})
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                secs = (q.get("seconds") or [None])[0]
+                label = (q.get("label") or [None])[0]
+                return self.send_json({"ok": True, "start": start(name, int(secs) if secs else None, label)})
             if path == "/rec/stop" and name:
                 return self.send_json({"ok": stop(name)})
         except ValueError as e:

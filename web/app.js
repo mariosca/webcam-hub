@@ -409,6 +409,12 @@ async function openArchive() {
       row.innerHTML = '<span class="row-icon">▶</span><span class="row-main"><b></b><small></small></span><span class="row-time"></span>';
       row.querySelector('b').textContent = cam;
       row.querySelector('small').textContent = dur;
+      if (it.label) {
+        const tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = { auto: '🚗 Auto', moto: '🏍️ Moto', bus: '🚌 Bus' }[it.label] || it.label;
+        row.querySelector('b').after(tag);
+      }
       row.querySelector('.row-time').textContent = ora;
       if (it.recording) {
         row.classList.add('recording');

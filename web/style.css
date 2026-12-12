@@ -167,3 +167,4 @@ header { grid-template-columns: 1fr auto auto; grid-template-areas: "brand campa
 .step .n { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700;
   color: #fff; background: var(--rosso); }
 .btn-red { flex: none; font-weight: 600; font-size: 14px; color: #fff; background: var(--rosso); border-radius: 999px; padding: 6px 14px; text-decoration: none; border: 0; }
+.row .tag { align-self: flex-start; margin: 2px 0; font-size: 11px; font-weight: 700; color: var(--rosso); background: #fde4ec; border-radius: 999px; padding: 1px 8px; }

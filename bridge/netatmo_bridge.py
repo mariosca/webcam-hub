@@ -218,6 +218,21 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_GET(self):
+        m = re.fullmatch(r"/snapshot/([^/]+)", self.path)      # una foto, per il riconoscimento auto
+        if m:
+            sname = urllib.parse.unquote(m.group(1))
+            with lock:
+                cid = next((c for c, cam in cameras.items() if stream_name(cam["name"]) == sname), None)
+            img = snapshot(cid) if cid else None
+            if not img:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(img)))
+            self.end_headers()
+            self.wfile.write(img)
+            return
         m = re.fullmatch(r"/mjpeg/([^/]+)", self.path)
         if m:
             self.mjpeg(urllib.parse.unquote(m.group(1)))
