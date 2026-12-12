@@ -127,6 +127,6 @@ Il servizio `auto` guarda alcune telecamere in certi orari e, se vede un'auto o 
 nuova o in movimento, registra qualche secondo nell'Archivio (etichetta "Auto" o "Persona").
 Nessuna notifica. Le regole sono in `docker-compose.yml`, voce `AUTO_RULES`:
 
-    netatmo:auto:0-6:30, giardino:persona:22-6:60, fucci:persona:1-6:30
+    netatmo:auto:0-6:30, giardino:persona:22-6:60
 
 cioe' campanello Netatmo: auto dalle 00 alle 06, 30 secondi; Tapo Giardino: persone dalle 22 alle 06, 1 minuto.
