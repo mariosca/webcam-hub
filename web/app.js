@@ -128,8 +128,7 @@ async function aggiornaMeteo() {
       const c = d.current;
       if (!c) return;
       meteo[luoghi[i]] = [(CIELO[c.weather_code] || '') + ' ' + Math.round(c.temperature_2m) + '°',
-        Math.round(c.pressure_msl) + ' hPa', 'umid. ' + Math.round(c.relative_humidity_2m) + '%',
-        'vento ' + Math.round(c.wind_speed_10m) + ' km/h'].filter(Boolean).join(' · ');
+        Math.round(c.pressure_msl) + ' hPa'].filter(Boolean).join(' · ');
     });
   } catch (e) { /* senza internet si vede solo l'ora */ }
   mostraMeteo();

@@ -147,3 +147,7 @@ header { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "b
 .meteo:empty { display: none; }
 .luogo { flex-direction: column; align-items: flex-start; padding: 5px 14px 6px; }
 .meteo { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; }
+/* nome del luogo e meteo sulla stessa riga */
+.luogo { flex-direction: row; flex-wrap: nowrap; align-items: baseline; column-gap: 8px; padding: 4px 14px; border-radius: 999px; min-width: 0; }
+.luogo-nome { flex: none; }
+.meteo { min-width: 0; font-size: 11.5px; }
