@@ -288,7 +288,7 @@ def events_loop():
                     if etype in RING_TYPES:
                         notify.send("🔔 Suona il campanello", name, event_image(ev, cid),
                                     key="ring:" + str(cid), cooldown=20, priority="urgent", log=print)
-                    elif etype in MOTION_TYPES or subtypes & MOTION_TYPES:
+                    elif notify.MOTION and (etype in MOTION_TYPES or subtypes & MOTION_TYPES):
                         kind = etype if etype in MOTION_TYPES else next(iter(subtypes & MOTION_TYPES))
                         notify.send(f"{MOTION_TEXT.get(kind, 'Movimento rilevato')}", name, event_image(ev, cid),
                                     key="motion:" + str(cid), log=print)
@@ -322,6 +322,6 @@ if __name__ == "__main__":
     threading.Thread(target=loop, daemon=True).start()
     if notify.enabled():
         threading.Thread(target=events_loop, daemon=True).start()
-        log("notifiche attive per campanello e movimento")
+        log("notifiche attive per il campanello" + (" e il movimento" if notify.MOTION else ""))
     log(f"ponte Netatmo in ascolto su 127.0.0.1:{PORT}")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

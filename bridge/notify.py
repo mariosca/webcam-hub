@@ -15,6 +15,8 @@ import urllib.request
 NTFY_URL = os.environ.get("NTFY_URL", "https://ntfy.sh").rstrip("/")
 TOPIC = os.environ.get("NTFY_TOPIC", "").strip()
 APP_URL = os.environ.get("APP_URL", "http://webcam-hub:1984/")
+# Notifiche anche per il movimento (Mario le vuole solo per il campanello: spente)
+MOTION = os.environ.get("NOTIFY_MOTION", "0") == "1"
 COOLDOWN = int(os.environ.get("NTFY_COOLDOWN", "120"))
 _last = {}
 _lock = threading.Lock()

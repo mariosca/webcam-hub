@@ -66,7 +66,7 @@ async def refresh_loop(session):
         try:
             await blink.refresh()
             update_pictures()
-            if not first:
+            if not first and notify.MOTION:
                 for cam in [c for c in blink.cameras.values() if c.motion_detected]:
                     entry = pictures.get(stream_name(cam.name))
                     await asyncio.to_thread(notify.send, "Movimento rilevato", cam.name,
@@ -76,7 +76,7 @@ async def refresh_loop(session):
             await ensure_streams(session)
         except Exception as e:
             log("errore:", e)
-        await asyncio.sleep(CHECK_EVERY if notify.enabled() else REFRESH_EVERY)
+        await asyncio.sleep(CHECK_EVERY if notify.enabled() and notify.MOTION else REFRESH_EVERY)
 
 
 async def snap(request):

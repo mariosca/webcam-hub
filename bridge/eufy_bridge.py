@@ -191,7 +191,7 @@ def events_loop():
                     pic = picture_bytes(ev.get("value"))
                     if pic:
                         pictures[stream_name(names[serial])] = (pic, time.time())
-                elif kind in MOTION_EVENTS and ev.get("state"):
+                elif notify.MOTION and kind in MOTION_EVENTS and ev.get("state"):
                     threading.Thread(target=notify_with_picture, daemon=True,
                                      args=(serial, MOTION_EVENTS[kind], "motion:" + serial)).start()
                 elif kind == "rings" and ev.get("state"):
