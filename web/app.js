@@ -84,6 +84,29 @@ function waitFrames(video, ms) {
 // ---------- Griglia ----------
 
 function label(name) { return name.replace(/_/g, ' '); }
+
+// ---------- Ultima immagine ----------
+// Ogni riquadro mostra l'ultima immagine vista di quella telecamera (salvata su questo dispositivo)
+// finche' la diretta non parte, cosi' non resta mai nero.
+
+function storedPoster(name) { try { return localStorage.getItem('poster:' + name); } catch (e) { return null; } }
+
+function savePoster(name, video) {
+  if (!video.videoWidth || video.readyState < 2) return;
+  try {
+    const w = 480, h = Math.round(w * video.videoHeight / video.videoWidth);
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(video, 0, 0, w, h);
+    localStorage.setItem('poster:' + name, c.toDataURL('image/jpeg', 0.7));
+  } catch (e) { /* spazio pieno o immagine non leggibile: pazienza */ }
+}
+
+setInterval(() => {
+  grid.querySelectorAll('.tile[data-state="live"]').forEach((t) => savePoster(t.dataset.name, t.querySelector('video')));
+  if (!zoom.hidden && zoomName) savePoster(zoomName, zoomVideo);
+}, 10000);
+let zoomName = null;
 const SNAP_PORTS = { Eufy_: 8092, Blink_: 8093 };   // porte dei ponti che servono le foto
 function onDemand(name) { return Object.keys(SNAP_PORTS).some((p) => name.startsWith(p)); }
 function snapURL(name) {
@@ -105,17 +128,21 @@ function buildGrid() {
     tile.dataset.name = name;
     tile.innerHTML = '<video playsinline autoplay muted></video><div class="status">Collegamento...</div><div class="label"><span class="dot"></span><span></span></div>';
     tile.querySelector('.label span:last-child').textContent = label(name);
+    const img = document.createElement('img');
+    img.className = 'poster';
+    img.alt = '';
+    const saved = storedPoster(name);
     if (onDemand(name)) {
       tile.dataset.ondemand = '1';
       tile.dataset.state = 'idle';
       tile.querySelector('.status').textContent = 'Tocca per la diretta';
-      const img = document.createElement('img');
-      img.className = 'poster';
-      img.alt = '';
-      img.onerror = () => img.remove();
+      // prima la foto del ponte (piu' recente), se manca quella salvata qui
+      img.onerror = () => { if (saved && img.src !== saved) img.src = saved; else img.remove(); };
       img.src = snapURL(name);
-      tile.insertBefore(img, tile.querySelector('.status'));
+    } else if (saved) {
+      img.src = saved;
     }
+    if (img.getAttribute('src')) tile.insertBefore(img, tile.querySelector('.status'));
     tile.addEventListener('click', () => openZoom(name));
     grid.appendChild(tile);
   }
@@ -137,6 +164,8 @@ async function startTile(tile) {
 }
 
 function stopTile(name) {
+  const t = grid.querySelector(`.tile[data-name="${CSS.escape(name)}"]`);
+  if (t && t.dataset.state === 'live') savePoster(name, t.querySelector('video'));
   const p = players.get(name);
   if (p) { p.close(); players.delete(name); }
 }
@@ -154,11 +183,14 @@ async function openZoom(name) {
   zoomVideo.muted = true;
   document.getElementById('zoom-audio').textContent = 'Audio';
   zoom.hidden = false;
+  zoomName = name;
   stopAll();                       // libera banda e batteria mentre guardi una sola telecamera
   zoomPlayer = await play(zoomVideo, src, () => {});
 }
 
 function closeZoom() {
+  if (zoomName) savePoster(zoomName, zoomVideo);
+  zoomName = null;
   if (zoomPlayer) { zoomPlayer.close(); zoomPlayer = null; }
   zoom.hidden = true;
   startAll();
