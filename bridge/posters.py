@@ -92,11 +92,12 @@ class Handler(BaseHTTPRequestHandler):
         files = sorted((f for f in os.listdir(DIR) if f.endswith(".jpg")),
                        key=lambda f: (not f.startswith("Netatmo_"), f.startswith(BATTERY), f.startswith("Prova"),
                                       -os.path.getmtime(os.path.join(DIR, f))))
-        image = None
+        image, cam = None, ""
         if files:
             with open(os.path.join(DIR, files[0]), "rb") as f:
                 image = f.read()
-        ok = notify.send("Prova notifica", "Così arriverà la foto quando suonano al campanello 🔔", image, log=print)
+            cam = urllib.parse.unquote(files[0][:-4]).replace("_", " ")
+        ok = notify.send("Prova notifica", f"Foto di: {cam}" if cam else "Nessuna foto disponibile", image, log=print)
         self.send_json({"ok": ok, "enabled": notify.enabled()})
 
     def do_GET(self):
