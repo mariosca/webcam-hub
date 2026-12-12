@@ -88,8 +88,8 @@ function label(name) { return name.replace(/^(Eufy|Blink|Netatmo|Tapo)_/, '').re
 // ---------- Luoghi ----------
 // Ogni telecamera va nel luogo che contiene una delle sue parole chiave (nome senza maiuscole).
 const LUOGHI = [
-  ['Cerbara', []],
-  ['Castello', []],
+  ['Cerbara', ['giardino', 'blink_']],
+  ['Città di Castello', ['netatmo_', 'cerboni', 'chiostro', 'cucina', 'garage']],
   ['Perugia', ['bartolo']],
   ['Ponte Felcino', ['montescosso']],
 ];
