@@ -224,7 +224,8 @@ function showMessage(text) { message.textContent = text; message.hidden = false;
 async function load() {
   try {
     const res = await fetch('api/streams');
-    streamNames = Object.keys(await res.json()).sort();
+    // ordine alfabetico, con la telecamera di prova sempre in fondo
+    streamNames = Object.keys(await res.json()).sort((a, b) => (a === 'Prova') - (b === 'Prova') || a.localeCompare(b));
     buildGrid();
   } catch (e) {
     showMessage('Il server delle telecamere non risponde. Controlla che Tailscale sia acceso.');
