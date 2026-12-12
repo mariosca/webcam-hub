@@ -13,7 +13,7 @@ import notify
 GO2RTC = os.environ.get("GO2RTC_URL", "http://127.0.0.1:1984")
 DIR = os.environ.get("POSTER_DIR", "/data/posters")
 PORT = int(os.environ.get("POSTER_PORT", "8094"))
-BATTERY = ("Eufy_", "Blink_")
+BATTERY = ("Eufy_", "Blink_", "Canary_")   # non svegliate: foto dal loro ponte
 IDLE_EVERY = 600
 os.makedirs(DIR, exist_ok=True)
 last_idle = {}

@@ -60,6 +60,19 @@ services:
       - ./bridge:/bridge:ro
     command: ["python3", "-u", "/bridge/auto_detect.py"]
 
+  # Telecamere prese da Home Assistant (Canary)
+  hacam:
+    image: python:3.13-alpine
+    container_name: webcam-hub-hacam
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env              # usa HA_URL e HA_TOKEN gia' salvati
+    environment:
+      HA_CAMERAS: "canary"      # parole da cercare nei nomi delle telecamere di Home Assistant
+    volumes:
+      - ./bridge:/bridge:ro
+    command: ["python3", "-u", "/bridge/ha_cameras.py"]
+
   # Ponte per Netatmo (si attiva solo se nel file .env ci sono le chiavi Netatmo)
   netatmo:
     image: python:3.13-alpine

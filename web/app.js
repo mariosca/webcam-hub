@@ -84,12 +84,12 @@ function waitFrames(video, ms) {
 
 // ---------- Griglia ----------
 
-function label(name) { return name.replace(/^(Eufy|Blink|Netatmo|Tapo)_/, '').replace(/_/g, ' '); }
+function label(name) { return name.replace(/^(Eufy|Blink|Netatmo|Tapo|Canary)_/, '').replace(/_/g, ' '); }
 
 // ---------- Luoghi ----------
 // Ogni telecamera va nel luogo che contiene una delle sue parole chiave (nome senza maiuscole).
 const LUOGHI = [
-  ['Cerbara', ['cerbara', 'soffitto', 'campo', 'giardino', 'tapo']],
+  ['Cerbara', ['cerbara', 'soffitto', 'campo', 'giardino', 'tapo', 'canary']],
   ['Città di Castello', null],          // null = tutte quelle non assegnate altrove
   ['Perugia', ['bartolo']],
   ['Ponte Felcino', ['montescosso']],
@@ -164,7 +164,7 @@ setInterval(() => {
   if (!zoom.hidden && zoomName) savePoster(zoomName, zoomVideo);
 }, 10000);
 let zoomName = null;
-const SNAP_PORTS = { Eufy_: 8092, Blink_: 8093 };   // porte dei ponti che servono le foto
+const SNAP_PORTS = { Eufy_: 8092, Blink_: 8093, Canary_: 8096 };   // porte dei ponti che servono le foto
 function hasSnap(name) { return Object.keys(SNAP_PORTS).some((p) => name.startsWith(p)); }
 // telecamere a corrente: la diretta parte subito anche se sono Eufy/Blink
 const ALWAYS_LIVE = ['chiostro', 'cucina', 'blink_cerbara', 'eufy_cerbara', 'soffitto', 'bartolo', 'montescosso'];
