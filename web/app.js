@@ -88,15 +88,16 @@ function label(name) { return name.replace(/^(Eufy|Blink|Netatmo|Tapo)_/, '').re
 // ---------- Luoghi ----------
 // Ogni telecamera va nel luogo che contiene una delle sue parole chiave (nome senza maiuscole).
 const LUOGHI = [
-  ['Cerbara', ['giardino', 'blink_']],
-  ['Città di Castello', ['netatmo_', 'cerboni', 'chiostro', 'cucina', 'garage']],
+  ['Cerbara', ['cerbara', 'soffitto', 'campo', 'giardino', 'tapo']],
+  ['Città di Castello', null],          // null = tutte quelle non assegnate altrove
   ['Perugia', ['bartolo']],
   ['Ponte Felcino', ['montescosso']],
 ];
 function luogo(name) {
+  if (name === 'Prova') return LUOGHI.length;   // la prova va in fondo, in "Altre"
   const n = name.toLowerCase();
-  const i = LUOGHI.findIndex(([, parole]) => parole.some((w) => n.includes(w)));
-  return i < 0 ? LUOGHI.length : i;   // le non assegnate vanno in fondo, in "Altre"
+  const i = LUOGHI.findIndex(([, parole]) => parole && parole.some((w) => n.includes(w)));
+  return i < 0 ? LUOGHI.findIndex(([, parole]) => !parole) : i;
 }
 
 // ---------- Ultima immagine ----------
