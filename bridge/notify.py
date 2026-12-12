@@ -1,12 +1,16 @@
-"""Notifiche sull'iPhone tramite ntfy (app gratuita, nessun account).
+"""Notifiche sull'iPhone tramite ntfy (app gratuita) e/o l'app di Home Assistant.
 
 Configurazione (file .env):
   NTFY_TOPIC   nome segreto del canale (creato dal comando di installazione)
   NTFY_URL     server ntfy, di solito https://ntfy.sh
   APP_URL      indirizzo della web app, aperto toccando la notifica
+  HA_URL, HA_TOKEN, HA_NOTIFY   Home Assistant (es. http://192.168.1.x:8123, codice di accesso,
+                                servizio mobile_app_iphone_di_mario): creati da ha_setup.sh
 Ogni telecamera manda al massimo una notifica ogni COOLDOWN secondi (il campanello sempre).
 """
+import json
 import os
+import urllib.parse as _up
 import threading
 import time
 import urllib.parse
@@ -18,17 +22,61 @@ APP_URL = os.environ.get("APP_URL", "http://webcam-hub:1984/")
 # Notifiche anche per il movimento (Mario le vuole solo per il campanello: spente)
 MOTION = os.environ.get("NOTIFY_MOTION", "0") == "1"
 COOLDOWN = int(os.environ.get("NTFY_COOLDOWN", "120"))
+HA_URL = os.environ.get("HA_URL", "").rstrip("/")
+HA_TOKEN = os.environ.get("HA_TOKEN", "").strip()
+HA_NOTIFY = os.environ.get("HA_NOTIFY", "").strip().removeprefix("notify.")
+# Per l'app di Home Assistant la foto deve avere un indirizzo: la salvo tra le immagini del server
+IMAGE_DIR = os.environ.get("NOTIFY_IMAGE_DIR", "/data/posters")
+IMAGE_BASE = os.environ.get("NOTIFY_IMAGE_BASE", "http://%s:8094/poster/" % (_up.urlparse(APP_URL).hostname or "webcam-hub"))
 _last = {}
 _lock = threading.Lock()
 
 
 def enabled():
-    return bool(TOPIC)
+    return bool(TOPIC) or ha_enabled()
+
+
+def ha_enabled():
+    return bool(HA_URL and HA_TOKEN and HA_NOTIFY)
+
+
+def _save_image(image):
+    """Salva la foto per Home Assistant e restituisce il suo indirizzo (tiene le ultime 30)."""
+    if not image or not os.path.isdir(IMAGE_DIR):
+        return None
+    name = "notifica-%d" % int(time.time() * 1000)
+    with open(os.path.join(IMAGE_DIR, name + ".jpg"), "wb") as f:
+        f.write(image)
+    old = sorted(f for f in os.listdir(IMAGE_DIR) if f.startswith("notifica-"))
+    for f in old[:-30]:
+        try:
+            os.remove(os.path.join(IMAGE_DIR, f))
+        except OSError:
+            pass
+    return IMAGE_BASE + name
+
+
+def send_ha(title, message, image=None, priority="high", log=print):
+    data = {"url": APP_URL, "clickAction": APP_URL,
+            "push": {"sound": "default", "interruption-level": "time-sensitive" if priority in ("high", "urgent") else "active"}}
+    url = _save_image(image)
+    if url:
+        data["image"] = url
+    body = json.dumps({"title": title, "message": message, "data": data}).encode()
+    req = urllib.request.Request(f"{HA_URL}/api/services/notify/{HA_NOTIFY}", data=body, method="POST",
+                                 headers={"Authorization": "Bearer " + HA_TOKEN, "Content-Type": "application/json"})
+    try:
+        urllib.request.urlopen(req, timeout=20).read()
+        log(time.strftime("%H:%M:%S"), "notifica Home Assistant inviata:", title)
+        return True
+    except Exception as e:
+        log(time.strftime("%H:%M:%S"), "notifica Home Assistant non inviata:", e)
+        return False
 
 
 def send(title, message, image=None, key=None, cooldown=None, priority="high", tags="", log=print):
     """Manda una notifica (con foto se c'e'). Restituisce True se e' partita."""
-    if not TOPIC:
+    if not enabled():
         return False
     cooldown = COOLDOWN if cooldown is None else cooldown
     if key:
@@ -36,6 +84,9 @@ def send(title, message, image=None, key=None, cooldown=None, priority="high", t
             if time.time() - _last.get(key, 0) < cooldown:
                 return False
             _last[key] = time.time()
+    ok_ha = send_ha(title, message, image, priority, log) if ha_enabled() else False
+    if not TOPIC:
+        return ok_ha
     params = {"title": title, "message": message, "priority": priority, "click": APP_URL}
     if tags:
         params["tags"] = tags
@@ -49,7 +100,7 @@ def send(title, message, image=None, key=None, cooldown=None, priority="high", t
         return True
     except Exception as e:
         log(time.strftime("%H:%M:%S"), "notifica non inviata:", e)
-        return False
+        return ok_ha
 
 
 def send_async(*a, **kw):
