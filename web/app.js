@@ -101,6 +101,48 @@ function luogo(name) {
   return i < 0 ? LUOGHI.findIndex(([, parole]) => !parole) : i;
 }
 
+// ---------- Ora e meteo accanto al nome del luogo ----------
+// Meteo da Open-Meteo (gratuito, senza account), aggiornato ogni 15 minuti.
+const COORD = {
+  'Cerbara': [43.49, 12.21],
+  'Città di Castello': [43.457, 12.24],
+  'Perugia': [43.112, 12.389],
+  'Ponte Felcino': [43.135, 12.444],
+};
+const meteo = {};      // luogo -> testo del meteo
+const CIELO = { 0: 'Sereno', 1: 'Poco nuvoloso', 2: 'Nubi sparse', 3: 'Nuvoloso', 45: 'Nebbia', 48: 'Nebbia',
+  51: 'Pioviggine', 53: 'Pioviggine', 55: 'Pioviggine', 56: 'Pioviggine gelata', 57: 'Pioviggine gelata',
+  61: 'Pioggia debole', 63: 'Pioggia', 65: 'Pioggia forte', 66: 'Pioggia gelata', 67: 'Pioggia gelata',
+  71: 'Neve debole', 73: 'Neve', 75: 'Neve forte', 77: 'Nevischio', 80: 'Rovesci', 81: 'Rovesci', 82: 'Rovesci forti',
+  85: 'Rovesci di neve', 86: 'Rovesci di neve', 95: 'Temporale', 96: 'Temporale con grandine', 99: 'Temporale con grandine' };
+
+async function aggiornaMeteo() {
+  const luoghi = Object.keys(COORD);
+  const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + luoghi.map((l) => COORD[l][0]).join(',') +
+    '&longitude=' + luoghi.map((l) => COORD[l][1]).join(',') +
+    '&current=temperature_2m,relative_humidity_2m,weather_code,pressure_msl,wind_speed_10m&timezone=Europe%2FRome';
+  try {
+    let data = await (await fetch(url)).json();
+    if (!Array.isArray(data)) data = [data];
+    data.forEach((d, i) => {
+      const c = d.current;
+      if (!c) return;
+      meteo[luoghi[i]] = [(CIELO[c.weather_code] || '') + ' ' + Math.round(c.temperature_2m) + '°',
+        Math.round(c.pressure_msl) + ' hPa', 'umid. ' + Math.round(c.relative_humidity_2m) + '%',
+        'vento ' + Math.round(c.wind_speed_10m) + ' km/h'].filter(Boolean).join(' · ');
+    });
+  } catch (e) { /* senza internet si vede solo l'ora */ }
+  mostraMeteo();
+}
+function mostraMeteo() {
+  const ora = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+  document.querySelectorAll('.meteo').forEach((el) => {
+    el.textContent = [ora, meteo[el.dataset.luogo]].filter(Boolean).join(' · ');
+  });
+}
+setInterval(mostraMeteo, 15000);
+setInterval(aggiornaMeteo, 15 * 60000);
+
 // ---------- Ultima immagine ----------
 // Ogni riquadro mostra l'ultima immagine vista di quella telecamera (salvata su questo dispositivo)
 // finche' la diretta non parte, cosi' non resta mai nero.
@@ -155,7 +197,15 @@ function buildGrid() {
       ultimo = g;
       const h = document.createElement('h2');
       h.className = 'luogo';
-      h.textContent = g < LUOGHI.length ? LUOGHI[g][0] : 'Altre';
+      const nomeLuogo = g < LUOGHI.length ? LUOGHI[g][0] : 'Altre';
+      h.innerHTML = '<span class="luogo-nome"></span>';
+      h.firstChild.textContent = nomeLuogo;
+      if (COORD[nomeLuogo]) {
+        const m = document.createElement('span');
+        m.className = 'meteo';
+        m.dataset.luogo = nomeLuogo;
+        h.appendChild(m);
+      }
       grid.appendChild(h);
     }
     const tile = document.createElement('div');
@@ -424,6 +474,7 @@ async function load() {
     // ordine alfabetico, con la telecamera di prova sempre in fondo
     streamNames = Object.keys(await res.json()).sort((a, b) => (a === 'Prova') - (b === 'Prova') || a.localeCompare(b));
     buildGrid();
+    aggiornaMeteo();
   } catch (e) {
     showMessage('Il server delle telecamere non risponde. Controlla che Tailscale sia acceso.');
   }
