@@ -127,3 +127,16 @@ button { font: inherit; font-weight: 600; color: var(--testo); background: #fff;
   .archive-btn { padding: 7px 9px; }
   .archive-btn svg { width: 19px; height: 19px; }
 }
+
+/* Riga iniziale: titolo a sinistra, Archivio a destra, 1 2 3 sotto il titolo */
+header { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "brand archivio" "colonne colonne"; row-gap: 10px; }
+.brand { grid-area: brand; }
+.tools { display: contents; }
+.archive-btn { grid-area: archivio; justify-self: end; }
+.layout { grid-area: colonne; justify-self: start; }
+@media (max-width: 430px) {
+  h1 { font-size: 28px; }
+  .archive-btn span { display: inline; }
+  .archive-btn { padding: 6px 11px; }
+  .archive-btn svg { width: 16px; height: 16px; }
+}
