@@ -24,3 +24,31 @@ services:
       - ./bridge:/bridge:ro
       - ./data:/data
     command: ["python3", "-u", "/bridge/netatmo_bridge.py"]
+
+  # Eufy: eufy-security-ws si collega al secondo account Eufy (si attiva solo se configurato)
+  eufy-ws:
+    image: bropat/eufy-security-ws:latest
+    container_name: webcam-hub-eufy-ws
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      USERNAME: ${EUFY_USERNAME:-}
+      PASSWORD: ${EUFY_PASSWORD:-}
+      COUNTRY: ${EUFY_COUNTRY:-IT}
+      TRUSTED_DEVICE_NAME: webcam-hub
+      ACCEPT_INVITATIONS: "true"     # accetta da solo gli inviti di condivisione
+      PORT: 3000
+    volumes:
+      - ./data/eufy:/data
+    profiles: ["eufy"]
+
+  eufy:
+    image: python:3.13-alpine
+    container_name: webcam-hub-eufy
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    volumes:
+      - ./bridge:/bridge:ro
+    command: ["python3", "-u", "/bridge/eufy_bridge.py"]
+    profiles: ["eufy"]

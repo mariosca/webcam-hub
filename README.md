@@ -71,6 +71,18 @@ Il videocitofono Netatmo non offre la diretta tramite l'API: per lui il ponte mo
 ogni secondo circa (le telecamere Welcome e Presence invece vanno in diretta vera).
 Per vedere cosa sta facendo: `docker logs webcam-hub-netatmo`.
 
+## Eufy (telecamere senza RTSP, per esempio SoloCam C20)
+
+1. Crea un **secondo account Eufy** e, dal tuo account principale, condividigli la HomeBase con i permessi
+   di amministratore (l'invito viene accettato da solo). Usare il tuo account principale ti scollegherebbe dall'app.
+2. Scrivi nel file `.env`: `EUFY_USERNAME`, `EUFY_PASSWORD` (del secondo account) ed `EUFY_COUNTRY`.
+3. `docker compose --profile eufy up -d`. Le telecamere compaiono come `Eufy_<nome>`.
+4. Se Eufy manda un codice di verifica per email:
+   `docker compose exec eufy python3 /bridge/eufy_code.py 123456`
+
+La diretta parte solo quando guardi quella telecamera e si ferma pochi secondi dopo, per la batteria.
+Per vedere cosa succede: `docker logs webcam-hub-eufy-ws` e `docker logs webcam-hub-eufy`.
+
 ## Come funziona
 
 - **go2rtc** riceve i video delle telecamere e li manda al browser in WebRTC (ritardo minimo);
