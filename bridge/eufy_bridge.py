@@ -9,6 +9,7 @@ import json, os, re, sys, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from eufy_ws import EufyWS
+import notify
 
 WS = os.environ.get("EUFY_WS_URL", "ws://127.0.0.1:3000")
 GO2RTC = os.environ.get("GO2RTC_URL", "http://127.0.0.1:1984")
@@ -19,6 +20,10 @@ EXCLUDE = {n.strip().lower() for n in os.environ.get("EUFY_EXCLUDE", "").split("
 CAMERA_PROPS = {"motionDetection", "videoStreamingQuality", "videoRecordingQuality", "nightvision",
                 "autoNightvision", "watermark", "streamQuality"}
 pictures = {}                            # nome stream -> (ultima foto jpeg, quando e' cambiata)
+names = {}                               # seriale -> nome della telecamera
+MOTION_EVENTS = {"motion detected": "Movimento rilevato", "person detected": "Persona rilevata",
+                 "pet detected": "Animale rilevato", "vehicle detected": "Veicolo rilevato",
+                 "stranger person detected": "Persona sconosciuta", "dog detected": "Animale rilevato"}
 
 
 def log(*a):
@@ -56,6 +61,7 @@ def discover():
                 log("non e' una telecamera, la salto:", name)
                 continue
             cams[serial] = name
+            names[serial] = name
             pic = picture_bytes(props.get("picture"))
             sname = stream_name(cams[serial])
             if pic and (sname not in pictures or pictures[sname][0] != pic):
@@ -148,6 +154,60 @@ class Live(BaseHTTPRequestHandler):
         pass
 
 
+# ---------- Notifiche (movimento e campanello) ----------
+
+def notify_with_picture(serial, title, key, cooldown=None, priority="high"):
+    """Aspetta qualche secondo la foto nuova dell'evento, poi manda la notifica."""
+    sname = stream_name(names.get(serial, serial))
+    t0 = time.time()
+    for _ in range(20):
+        entry = pictures.get(sname)
+        if entry and entry[1] >= t0 - 2:
+            break
+        time.sleep(1)
+    entry = pictures.get(sname)
+    notify.send(title, names.get(serial, serial), entry[0] if entry else None,
+                key=key, cooldown=cooldown, priority=priority, log=print)
+
+
+def events_loop():
+    """Resta collegato a eufy-security-ws e ascolta gli eventi delle telecamere."""
+    while True:
+        ws = None
+        try:
+            ws = EufyWS(WS)
+            ws.start()
+            ws.sock.settimeout(None)          # resta in attesa senza limite di tempo
+            log("in ascolto degli eventi Eufy (movimento, campanello)")
+            while True:
+                msg = ws.recv()
+                ev = msg.get("event") if msg.get("type") == "event" else None
+                if not ev or ev.get("source") != "device":
+                    continue
+                serial, kind = ev.get("serialNumber"), ev.get("event")
+                if serial not in names:
+                    continue
+                if kind == "property changed" and ev.get("name") == "picture":
+                    pic = picture_bytes(ev.get("value"))
+                    if pic:
+                        pictures[stream_name(names[serial])] = (pic, time.time())
+                elif kind in MOTION_EVENTS and ev.get("state"):
+                    threading.Thread(target=notify_with_picture, daemon=True,
+                                     args=(serial, MOTION_EVENTS[kind], "motion:" + serial)).start()
+                elif kind == "rings" and ev.get("state"):
+                    threading.Thread(target=notify_with_picture, daemon=True,
+                                     args=(serial, "🔔 Suona il campanello", "ring:" + serial, 20, "urgent")).start()
+        except Exception as e:
+            log("eventi Eufy interrotti, riprovo tra 10 secondi:", e)
+        finally:
+            if ws:
+                try:
+                    ws.close()
+                except Exception:
+                    pass
+        time.sleep(10)
+
+
 def loop():
     cams, last = {}, 0
     while True:
@@ -169,5 +229,7 @@ if __name__ == "__main__":
         while True:
             time.sleep(3600)
     threading.Thread(target=loop, daemon=True).start()
+    if notify.enabled():
+        threading.Thread(target=events_loop, daemon=True).start()
     log(f"ponte Eufy in ascolto sulla porta {PORT}")
     ThreadingHTTPServer(("0.0.0.0", PORT), Live).serve_forever()

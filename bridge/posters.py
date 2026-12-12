@@ -5,8 +5,10 @@
   pure se nessuno guarda. Quelle a batteria (Eufy, Blink) no, per non svegliarle.
 Le immagini sono servite su http://<server>:8094/poster/<nome>, per tutti i dispositivi.
 """
-import json, os, threading, time, urllib.parse, urllib.request
+import json, os, sys, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import notify
 
 GO2RTC = os.environ.get("GO2RTC_URL", "http://127.0.0.1:1984")
 DIR = os.environ.get("POSTER_DIR", "/data/posters")
@@ -58,7 +60,33 @@ def loop():
 
 
 class Handler(BaseHTTPRequestHandler):
+    def send_json(self, obj):
+        body = json.dumps(obj).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_POST(self):
+        # Notifica di prova, con l'ultima immagine salvata di una telecamera a corrente
+        if self.path.split("?")[0] != "/notify/test":
+            self.send_error(404)
+            return
+        files = sorted((f for f in os.listdir(DIR) if f.endswith(".jpg")),
+                       key=lambda f: (f.startswith(BATTERY), f.startswith("Prova"), -os.path.getmtime(os.path.join(DIR, f))))
+        image = None
+        if files:
+            with open(os.path.join(DIR, files[0]), "rb") as f:
+                image = f.read()
+        ok = notify.send("Prova notifica", "Le notifiche delle telecamere funzionano 👍", image, log=print)
+        self.send_json({"ok": ok, "enabled": notify.enabled()})
+
     def do_GET(self):
+        if self.path.split("?")[0] == "/notify/info":
+            return self.send_json({"enabled": notify.enabled(), "topic": notify.TOPIC, "server": notify.NTFY_URL})
         name = urllib.parse.unquote(self.path.split("?")[0].removeprefix("/poster/"))
         p = path(name)
         if not self.path.startswith("/poster/") or not os.path.exists(p):

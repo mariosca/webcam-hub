@@ -12,6 +12,8 @@ salvato in /data/netatmo_token.json.
 """
 import json, os, re, sys, threading, time, urllib.parse, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import notify
 
 API = os.environ.get("NETATMO_API", "https://api.netatmo.com")
 GO2RTC = os.environ.get("GO2RTC_URL", "http://127.0.0.1:1984")
@@ -25,6 +27,12 @@ SNAPSHOT_INTERVAL = 1.0                  # secondi tra una foto e l'altra
 lock = threading.Lock()
 last_forced_refresh = 0
 cameras = {}                             # id -> {"name", "vpn_url"}
+homes = set()                            # case Netatmo con telecamere (per leggere gli eventi)
+EVENTS_EVERY = 20                        # secondi tra un controllo degli eventi e l'altro
+RING_TYPES = {"incoming_call", "missed_call"}
+MOTION_TYPES = {"movement", "human", "animal", "vehicle", "person"}
+MOTION_TEXT = {"human": "Persona rilevata", "person": "Persona rilevata", "animal": "Animale rilevato",
+               "vehicle": "Veicolo rilevato", "movement": "Movimento rilevato"}
 token = {}
 
 
@@ -99,6 +107,7 @@ def refresh_cameras():
         types = {m["id"]: m.get("type") for m in home.get("modules", [])}
         if not names:
             continue
+        homes.add(home["id"])
         status = api_get("homestatus", home_id=home["id"])
         for m in status.get("home", {}).get("modules", []):
             if m.get("id") in names and m.get("vpn_url"):
@@ -236,6 +245,60 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+# ---------- Notifiche (campanello e movimento) ----------
+
+def event_image(ev, cid):
+    """Foto dell'evento se Netatmo la da', altrimenti una foto dal vivo."""
+    for key in ("snapshot", "vignette"):
+        url = (ev.get(key) or {}).get("url")
+        if url:
+            try:
+                return http("GET", url, timeout=10)
+            except Exception:
+                pass
+    for sub in ev.get("subevents") or []:
+        url = (sub.get("snapshot") or {}).get("url")
+        if url:
+            try:
+                return http("GET", url, timeout=10)
+            except Exception:
+                pass
+    return snapshot(cid)
+
+
+def events_loop():
+    seen = {}                             # id evento -> quando l'ho visto
+    first = True
+    while True:
+        try:
+            for hid in list(homes):
+                body = api_get("getevents", home_id=hid, size=10)
+                for ev in (body.get("home") or {}).get("events", []):
+                    eid = ev.get("id")
+                    if not eid or eid in seen:
+                        continue
+                    seen[eid] = time.time()
+                    if first or time.time() - ev.get("time", 0) > 300:
+                        continue          # eventi vecchi: non li notifico
+                    cid = ev.get("module_id") or ev.get("device_id")
+                    with lock:
+                        name = (cameras.get(cid) or {}).get("name", "Netatmo")
+                    etype = ev.get("type")
+                    subtypes = {s.get("type") for s in ev.get("subevents") or []}
+                    if etype in RING_TYPES:
+                        notify.send("🔔 Suona il campanello", name, event_image(ev, cid),
+                                    key="ring:" + str(cid), cooldown=20, priority="urgent", log=print)
+                    elif etype in MOTION_TYPES or subtypes & MOTION_TYPES:
+                        kind = etype if etype in MOTION_TYPES else next(iter(subtypes & MOTION_TYPES))
+                        notify.send(f"{MOTION_TEXT.get(kind, 'Movimento rilevato')}", name, event_image(ev, cid),
+                                    key="motion:" + str(cid), log=print)
+            first = False
+            seen = {k: t for k, t in seen.items() if time.time() - t < 3600}
+        except Exception as e:
+            log("eventi non letti:", e)
+        time.sleep(EVENTS_EVERY)
+
+
 def loop():
     last = 0
     while True:
@@ -257,5 +320,8 @@ if __name__ == "__main__":
             time.sleep(3600)
     load_token()
     threading.Thread(target=loop, daemon=True).start()
+    if notify.enabled():
+        threading.Thread(target=events_loop, daemon=True).start()
+        log("notifiche attive per campanello e movimento")
     log(f"ponte Netatmo in ascolto su 127.0.0.1:{PORT}")
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()

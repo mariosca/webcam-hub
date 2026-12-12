@@ -19,6 +19,7 @@ services:
     container_name: webcam-hub-posters
     restart: unless-stopped
     network_mode: host
+    env_file: .env              # per le notifiche (NTFY_TOPIC)
     volumes:
       - ./bridge:/bridge:ro
       - ./data/posters:/data/posters
@@ -92,6 +93,7 @@ services:
     container_name: webcam-hub-blink
     restart: unless-stopped
     network_mode: host
+    env_file: .env              # per le notifiche (NTFY_TOPIC)
     volumes:
       - ./bridge:/bridge:ro
       - ./data/blink:/data

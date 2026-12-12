@@ -449,6 +449,51 @@ document.getElementById('player-delete').addEventListener('click', async () => {
   openArchive();
 });
 
+// ---------- Notifiche ----------
+// Le notifiche arrivano con l'app gratuita ntfy: qui ci sono i passi per attivarle.
+
+const notifySheet = document.getElementById('notify');
+const notifyBody = document.getElementById('notify-body');
+function notifyURL(path) { return `${location.protocol}//${location.hostname}:8094${path}`; }
+
+async function openNotify() {
+  notifySheet.hidden = false;
+  notifyBody.innerHTML = '<p class="sheet-info">Caricamento...</p>';
+  let info;
+  try { info = await (await fetch(notifyURL('/notify/info'), { cache: 'no-store' })).json(); }
+  catch (e) { notifyBody.innerHTML = '<p class="sheet-info">Il server non risponde.</p>'; return; }
+  if (!info.enabled) {
+    notifyBody.innerHTML = '<div class="list"><div class="step"><b>Non ancora attive</b><small>Sul server manca il nome del canale: lancia il comando di attivazione che ti ho dato.</small></div></div>';
+    return;
+  }
+  notifyBody.innerHTML = `
+    <div class="list">
+      <div class="step"><span class="n">1</span><span><b>Installa l'app ntfy</b><small>È gratuita e non chiede account.</small></span>
+        <a class="btn-red" href="https://apps.apple.com/app/ntfy/id1625396347" target="_blank" rel="noopener">App Store</a></div>
+      <div class="step"><span class="n">2</span><span><b>Copia il nome del canale</b><small class="topic"></small></span>
+        <button class="btn-red" id="notify-copy">Copia</button></div>
+      <div class="step"><span class="n">3</span><span><b>In ntfy tocca + e incolla il nome</b><small>Lascia il server predefinito (ntfy.sh) e tocca Subscribe. Consenti le notifiche quando te lo chiede.</small></span></div>
+      <div class="step"><span class="n">4</span><span><b>Prova</b><small>Ti arriva subito una notifica con una foto.</small></span>
+        <button class="btn-red" id="notify-test">Prova</button></div>
+    </div>
+    <p class="sheet-info">Ogni telecamera manda al massimo una notifica ogni 2 minuti. Il campanello avvisa sempre. Le Blink avvisano solo quando l'impianto Blink è inserito.</p>`;
+  notifyBody.querySelector('.topic').textContent = info.topic;
+  document.getElementById('notify-copy').addEventListener('click', async (e) => {
+    try { await navigator.clipboard.writeText(info.topic); e.target.textContent = 'Copiato ✓'; }
+    catch (err) { alertBar('Tieni premuto sul nome per copiarlo'); }
+  });
+  document.getElementById('notify-test').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    try {
+      const r = await (await fetch(notifyURL('/notify/test'), { method: 'POST' })).json();
+      e.target.textContent = r.ok ? 'Inviata ✓' : 'Non riuscita';
+    } catch (err) { e.target.textContent = 'Non riuscita'; }
+    setTimeout(() => { e.target.disabled = false; e.target.textContent = 'Prova'; }, 4000);
+  });
+}
+document.getElementById('notify-open').addEventListener('click', openNotify);
+document.getElementById('notify-close').addEventListener('click', () => { notifySheet.hidden = true; });
+
 // ---------- Layout ----------
 
 function setCols(n) {
