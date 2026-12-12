@@ -80,7 +80,7 @@ Per vedere cosa sta facendo: `docker logs webcam-hub-netatmo`.
 4. Se Eufy manda un codice di verifica per email:
    `docker compose exec eufy python3 /bridge/eufy_code.py 123456`
 
-La diretta parte solo quando guardi quella telecamera e si ferma pochi secondi dopo, per la batteria.
+Nella griglia le Eufy mostrano l'ultima foto: la diretta parte solo quando tocchi il riquadro e si ferma pochi secondi dopo che chiudi, per la batteria.
 Per vedere cosa succede: `docker logs webcam-hub-eufy-ws` e `docker logs webcam-hub-eufy`.
 
 ## Come funziona

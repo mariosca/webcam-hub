@@ -13,6 +13,7 @@ from eufy_ws import EufyWS
 WS = os.environ.get("EUFY_WS_URL", "ws://127.0.0.1:3000")
 GO2RTC = os.environ.get("GO2RTC_URL", "http://127.0.0.1:1984")
 PORT = int(os.environ.get("EUFY_BRIDGE_PORT", "8092"))
+pictures = {}                            # nome stream -> ultima foto (jpeg)
 
 
 def log(*a):
@@ -21,6 +22,17 @@ def log(*a):
 
 def stream_name(name):
     return "Eufy_" + (re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") or "telecamera")
+
+
+def picture_bytes(pic):
+    """L'ultima foto salvata da Eufy (arriva come {"data": {"type": "Buffer", "data": [...]}})."""
+    try:
+        data = pic.get("data")
+        if isinstance(data, dict):
+            data = data.get("data")
+        return bytes(data) if data else None
+    except Exception:
+        return None
 
 
 def discover():
@@ -35,6 +47,9 @@ def discover():
                 serial = serial.get("serialNumber")
             props = ws.command("device.get_properties", serialNumber=serial).get("properties", {})
             cams[serial] = props.get("name") or serial
+            pic = picture_bytes(props.get("picture"))
+            if pic:
+                pictures[stream_name(cams[serial])] = pic
         return cams
     finally:
         ws.close()
@@ -53,11 +68,26 @@ def ensure(cams):
 
 
 class Live(BaseHTTPRequestHandler):
-    """GET /eufy/<seriale>: diretta H.264 grezza, finche' go2rtc resta collegato."""
+    """GET /eufy/<seriale>: diretta H.264 grezza, finche' go2rtc resta collegato (solo dal server stesso).
+    GET /snap/<nome stream>: ultima foto della telecamera, per la griglia (non sveglia la telecamera)."""
 
     def do_GET(self):
+        m = re.fullmatch(r"/snap/([^/?]+)(\?.*)?", self.path)
+        if m:
+            pic = pictures.get(urllib.parse.unquote(m.group(1)))
+            if not pic:
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "image/jpeg")
+            self.send_header("Content-Length", str(len(pic)))
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(pic)
+            return
         m = re.fullmatch(r"/eufy/([^/]+)", self.path)
-        if not m:
+        if not m or self.client_address[0] != "127.0.0.1":
             self.send_error(404)
             return
         serial = urllib.parse.unquote(m.group(1))
@@ -104,7 +134,7 @@ def loop():
     cams, last = {}, 0
     while True:
         try:
-            if not cams or time.time() - last > 1800:
+            if not cams or time.time() - last > 300:
                 cams = discover()
                 last = time.time()
                 log("telecamere Eufy:", ", ".join(cams.values()) or "nessuna")
@@ -121,5 +151,5 @@ if __name__ == "__main__":
         while True:
             time.sleep(3600)
     threading.Thread(target=loop, daemon=True).start()
-    log(f"ponte Eufy in ascolto su 127.0.0.1:{PORT}")
-    ThreadingHTTPServer(("127.0.0.1", PORT), Live).serve_forever()
+    log(f"ponte Eufy in ascolto sulla porta {PORT}")
+    ThreadingHTTPServer(("0.0.0.0", PORT), Live).serve_forever()

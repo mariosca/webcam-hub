@@ -25,3 +25,5 @@ button.on { background: #eee; color: #000; }
 #zoom video { flex: 1; width: 100%; min-height: 0; object-fit: contain; }
 .zoom-bar { display: flex; gap: 8px; align-items: center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
 #zoom-name { flex: 1; }
+.tile .poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.tile[data-state="idle"] .status { color: #fff; text-shadow: 0 1px 3px #000; font-weight: 600; }

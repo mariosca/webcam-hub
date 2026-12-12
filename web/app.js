@@ -1,6 +1,8 @@
 // Webcam Hub - griglia di telecamere per iPhone.
 // Legge l'elenco delle telecamere da go2rtc e mostra ogni flusso in un riquadro.
 // Convenzione: "nome" = qualita' leggera per la griglia, "nome_hd" = piena qualita' per l'ingrandimento.
+// Le telecamere a batteria (nomi che iniziano con "Eufy_") nella griglia mostrano l'ultima foto:
+// la diretta parte solo quando le tocchi, per non consumare la batteria.
 
 const grid = document.getElementById('grid');
 const message = document.getElementById('message');
@@ -82,6 +84,10 @@ function waitFrames(video, ms) {
 // ---------- Griglia ----------
 
 function label(name) { return name.replace(/_/g, ' '); }
+function onDemand(name) { return name.startsWith('Eufy_'); }
+function snapURL(name) {
+  return `${location.protocol}//${location.hostname}:8092/snap/${encodeURIComponent(name)}?t=${Date.now()}`;
+}
 
 function buildGrid() {
   grid.innerHTML = '';
@@ -97,6 +103,17 @@ function buildGrid() {
     tile.dataset.name = name;
     tile.innerHTML = '<video playsinline autoplay muted></video><div class="status">Collegamento...</div><div class="label"><span class="dot"></span><span></span></div>';
     tile.querySelector('.label span:last-child').textContent = label(name);
+    if (onDemand(name)) {
+      tile.dataset.ondemand = '1';
+      tile.dataset.state = 'idle';
+      tile.querySelector('.status').textContent = 'Tocca per la diretta';
+      const img = document.createElement('img');
+      img.className = 'poster';
+      img.alt = '';
+      img.onerror = () => img.remove();
+      img.src = snapURL(name);
+      tile.insertBefore(img, tile.querySelector('.status'));
+    }
     tile.addEventListener('click', () => openZoom(name));
     grid.appendChild(tile);
   }
@@ -122,7 +139,7 @@ function stopTile(name) {
   if (p) { p.close(); players.delete(name); }
 }
 
-function startAll() { grid.querySelectorAll('.tile').forEach(startTile); }
+function startAll() { grid.querySelectorAll('.tile:not([data-ondemand])').forEach(startTile); }
 function stopAll() { for (const name of [...players.keys()]) stopTile(name); }
 
 // ---------- Ingrandimento ----------
