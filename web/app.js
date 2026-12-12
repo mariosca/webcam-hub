@@ -497,7 +497,7 @@ async function openNotify() {
     setTimeout(() => { e.target.disabled = false; e.target.textContent = 'Prova'; }, 4000);
   });
 }
-document.getElementById('notify-open').addEventListener('click', openNotify);
+document.getElementById('notify-open')?.addEventListener('click', openNotify);   // pulsante tolto: le notifiche arrivano su Home Assistant
 document.getElementById('notify-close').addEventListener('click', () => { notifySheet.hidden = true; });
 
 // ---------- Layout ----------
