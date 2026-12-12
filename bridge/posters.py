@@ -27,8 +27,14 @@ def path(name):
     return os.path.join(DIR, urllib.parse.quote(name, safe="") + ".jpg")
 
 
+NETATMO = os.environ.get("NETATMO_BRIDGE", "http://127.0.0.1:8091")
+
+
 def grab(name):
-    url = GO2RTC + "/api/frame.jpeg?" + urllib.parse.urlencode({"src": name})
+    if name.startswith("Netatmo_"):        # foto presa direttamente da Netatmo (piu' veloce e sicura)
+        url = NETATMO + "/snapshot/" + urllib.parse.quote(name, safe="")
+    else:
+        url = GO2RTC + "/api/frame.jpeg?" + urllib.parse.urlencode({"src": name})
     try:
         data = urllib.request.urlopen(url, timeout=20).read()
     except Exception as e:
@@ -75,13 +81,22 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.split("?")[0] != "/notify/test":
             self.send_error(404)
             return
+        # prova con la foto del campanello Netatmo, se c'e'
+        try:
+            streams = json.loads(urllib.request.urlopen(GO2RTC + "/api/streams", timeout=10).read())
+            for n in streams:
+                if n.startswith("Netatmo_") and not n.endswith("_hd"):
+                    grab(n)
+        except Exception:
+            pass
         files = sorted((f for f in os.listdir(DIR) if f.endswith(".jpg")),
-                       key=lambda f: (f.startswith(BATTERY), f.startswith("Prova"), -os.path.getmtime(os.path.join(DIR, f))))
+                       key=lambda f: (not f.startswith("Netatmo_"), f.startswith(BATTERY), f.startswith("Prova"),
+                                      -os.path.getmtime(os.path.join(DIR, f))))
         image = None
         if files:
             with open(os.path.join(DIR, files[0]), "rb") as f:
                 image = f.read()
-        ok = notify.send("Prova notifica", "Le notifiche delle telecamere funzionano 👍", image, log=print)
+        ok = notify.send("Prova notifica", "Così arriverà la foto quando suonano al campanello 🔔", image, log=print)
         self.send_json({"ok": ok, "enabled": notify.enabled()})
 
     def do_GET(self):
