@@ -90,7 +90,7 @@ function label(name) { return name.replace(/^(Eufy|Blink|Netatmo|Tapo)_/, '').re
 const LUOGHI = [
   ['Cerbara', []],
   ['Castello', []],
-  ['Perugia', []],
+  ['Perugia', ['bartolo']],
   ['Ponte Felcino', []],
 ];
 function luogo(name) {
