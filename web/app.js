@@ -91,7 +91,7 @@ const LUOGHI = [
   ['Cerbara', []],
   ['Castello', []],
   ['Perugia', ['bartolo']],
-  ['Ponte Felcino', []],
+  ['Ponte Felcino', ['montescosso']],
 ];
 function luogo(name) {
   const n = name.toLowerCase();
