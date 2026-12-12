@@ -125,7 +125,7 @@ let zoomName = null;
 const SNAP_PORTS = { Eufy_: 8092, Blink_: 8093 };   // porte dei ponti che servono le foto
 function hasSnap(name) { return Object.keys(SNAP_PORTS).some((p) => name.startsWith(p)); }
 // telecamere a corrente: la diretta parte subito anche se sono Eufy/Blink
-const ALWAYS_LIVE = ['chiostro', 'cucina', 'cerbara', 'terrazza', 'soffitto', 'bartolo', 'montescosso'];
+const ALWAYS_LIVE = ['chiostro', 'cucina', 'blink_cerbara', 'terrazza', 'soffitto', 'bartolo', 'montescosso'];
 function onDemand(name) {
   const n = name.toLowerCase();
   return hasSnap(name) && !ALWAYS_LIVE.some((w) => n.includes(w));
