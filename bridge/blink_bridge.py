@@ -1,0 +1,118 @@
+"""Ponte Blink -> go2rtc.
+
+Usa il collegamento salvato da blink_login.py. Aggiunge ogni telecamera a go2rtc
+come "Blink_<nome>"; nella griglia si vede l'ultima foto, e la diretta parte
+solo quando la tocchi (Blink la concede per pochi minuti per volta).
+"""
+import asyncio, json, os, re, time, urllib.parse
+from aiohttp import ClientSession, web
+from blinkpy.blinkpy import Blink
+from blinkpy.auth import Auth
+from blinkpy.helpers.util import json_load
+
+FILE = os.environ.get("BLINK_FILE", "/data/blink.json")
+GO2RTC = os.environ.get("GO2RTC_URL", "http://127.0.0.1:1984")
+PORT = int(os.environ.get("BLINK_BRIDGE_PORT", "8093"))
+REFRESH_EVERY = 300
+
+blink = None
+pictures = {}                    # nome stream -> jpeg
+
+
+def log(*a):
+    print(time.strftime("%H:%M:%S"), *a, flush=True)
+
+
+def stream_name(name):
+    return "Blink_" + (re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") or "telecamera")
+
+
+def camera_by_stream(sname):
+    for name, cam in blink.cameras.items():
+        if stream_name(name) == sname:
+            return cam
+    return None
+
+
+async def ensure_streams(session):
+    async with session.get(GO2RTC + "/api/streams") as r:
+        existing = await r.json(content_type=None)
+    for name in blink.cameras.keys():
+        sname = stream_name(name)
+        src = f"ffmpeg:http://127.0.0.1:{PORT}/blink/{urllib.parse.quote(sname)}#video=copy#audio=opus"
+        current = [p.get("url") for p in (existing.get(sname) or {}).get("producers") or []]
+        if current != [src]:
+            async with session.patch(GO2RTC + "/api/streams", params={"name": sname, "src": src}):
+                pass
+            log("aggiunta a go2rtc:", sname)
+
+
+async def refresh_loop(session):
+    while True:
+        try:
+            await blink.refresh(force_cache=True)
+            for name, cam in blink.cameras.items():
+                img = cam.image_from_cache
+                if img:
+                    pictures[stream_name(name)] = img
+            await blink.save(FILE)                 # salva i token rinnovati
+            await ensure_streams(session)
+        except Exception as e:
+            log("errore:", e)
+        await asyncio.sleep(REFRESH_EVERY)
+
+
+async def snap(request):
+    pic = pictures.get(request.match_info["name"])
+    if not pic:
+        raise web.HTTPNotFound()
+    return web.Response(body=pic, content_type="image/jpeg",
+                        headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"})
+
+
+async def live(request):
+    if request.remote not in ("127.0.0.1", "::1"):
+        raise web.HTTPForbidden()
+    cam = camera_by_stream(request.match_info["name"])
+    if not cam:
+        raise web.HTTPNotFound()
+    resp = web.StreamResponse(headers={"Content-Type": "video/mp2t"})
+    await resp.prepare(request)
+    log("diretta avviata:", cam.name)
+    try:
+        async with cam.liveview() as stream:
+            async for chunk in stream.iter_mpegts():
+                await resp.write(chunk)
+    except (ConnectionResetError, asyncio.CancelledError):
+        pass
+    except Exception as e:
+        log("diretta interrotta:", cam.name, e)
+    log("diretta fermata:", cam.name)
+    return resp
+
+
+async def main():
+    global blink
+    while not os.path.exists(FILE):
+        log("Blink non ancora collegato: esegui blink_login.py (vedi README). Riprovo tra un minuto.")
+        await asyncio.sleep(60)
+    session = ClientSession()
+    blink = Blink(session=session)
+    blink.auth = Auth(await json_load(FILE), no_prompt=True, session=session)
+    if not await blink.start():
+        log("Accesso a Blink non riuscito: ripeti blink_login.py")
+        await asyncio.sleep(3600)
+        return
+    log("telecamere Blink:", ", ".join(blink.cameras.keys()) or "nessuna")
+    app = web.Application()
+    app.router.add_get("/snap/{name}", snap)
+    app.router.add_get("/blink/{name}", live)
+    runner = web.AppRunner(app)
+    await runner.setup()
+    await web.TCPSite(runner, "0.0.0.0", PORT).start()
+    log(f"ponte Blink in ascolto sulla porta {PORT}")
+    await refresh_loop(session)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

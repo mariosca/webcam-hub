@@ -1,0 +1,2 @@
+FROM python:3.13-slim
+RUN pip install --no-cache-dir blinkpy==0.26.0

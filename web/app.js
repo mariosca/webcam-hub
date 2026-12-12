@@ -1,7 +1,7 @@
 // Webcam Hub - griglia di telecamere per iPhone.
 // Legge l'elenco delle telecamere da go2rtc e mostra ogni flusso in un riquadro.
 // Convenzione: "nome" = qualita' leggera per la griglia, "nome_hd" = piena qualita' per l'ingrandimento.
-// Le telecamere a batteria (nomi che iniziano con "Eufy_") nella griglia mostrano l'ultima foto:
+// Le telecamere a batteria (nomi che iniziano con "Eufy_" o "Blink_") nella griglia mostrano l'ultima foto:
 // la diretta parte solo quando le tocchi, per non consumare la batteria.
 
 const grid = document.getElementById('grid');
@@ -84,9 +84,11 @@ function waitFrames(video, ms) {
 // ---------- Griglia ----------
 
 function label(name) { return name.replace(/_/g, ' '); }
-function onDemand(name) { return name.startsWith('Eufy_'); }
+const SNAP_PORTS = { Eufy_: 8092, Blink_: 8093 };   // porte dei ponti che servono le foto
+function onDemand(name) { return Object.keys(SNAP_PORTS).some((p) => name.startsWith(p)); }
 function snapURL(name) {
-  return `${location.protocol}//${location.hostname}:8092/snap/${encodeURIComponent(name)}?t=${Date.now()}`;
+  const port = SNAP_PORTS[Object.keys(SNAP_PORTS).find((p) => name.startsWith(p))];
+  return `${location.protocol}//${location.hostname}:${port}/snap/${encodeURIComponent(name)}?t=${Date.now()}`;
 }
 
 function buildGrid() {

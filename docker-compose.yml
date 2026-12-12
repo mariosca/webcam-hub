@@ -52,3 +52,18 @@ services:
       - ./bridge:/bridge:ro
     command: ["python3", "-u", "/bridge/eufy_bridge.py"]
     profiles: ["eufy"]
+
+  # Blink (si attiva con il profilo "blink"; il primo accesso si fa con blink_login.py)
+  blink:
+    build:
+      context: ./bridge
+      dockerfile: Dockerfile.blink
+    image: webcam-hub-blink
+    container_name: webcam-hub-blink
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./bridge:/bridge:ro
+      - ./data/blink:/data
+    command: ["python3", "-u", "/bridge/blink_bridge.py"]
+    profiles: ["blink"]

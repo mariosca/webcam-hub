@@ -83,6 +83,18 @@ Per vedere cosa sta facendo: `docker logs webcam-hub-netatmo`.
 Nella griglia le Eufy mostrano l'ultima foto: la diretta parte solo quando tocchi il riquadro e si ferma pochi secondi dopo che chiudi, per la batteria.
 Per vedere cosa succede: `docker logs webcam-hub-eufy-ws` e `docker logs webcam-hub-eufy`.
 
+## Blink
+
+1. Prepara l'immagine e fai il primo accesso (chiede il codice che Blink manda per SMS o email):
+   ```
+   docker compose --profile blink build blink
+   docker compose --profile blink run --rm blink python3 /bridge/blink_login.py
+   ```
+2. `docker compose --profile blink up -d blink`. Le telecamere compaiono come `Blink_<nome>`.
+
+Nella griglia si vede l'ultima foto salvata da Blink; la diretta parte solo quando tocchi il riquadro.
+Il collegamento resta salvato in `data/blink/blink.json` (solo sul server).
+
 ## Come funziona
 
 - **go2rtc** riceve i video delle telecamere e li manda al browser in WebRTC (ritardo minimo);
