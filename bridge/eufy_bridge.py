@@ -18,7 +18,7 @@ EXCLUDE = {n.strip().lower() for n in os.environ.get("EUFY_EXCLUDE", "").split("
 # Proprieta' che hanno solo le telecamere: serve a scartare localizzatori, sensori, campanelli senza video...
 CAMERA_PROPS = {"motionDetection", "videoStreamingQuality", "videoRecordingQuality", "nightvision",
                 "autoNightvision", "watermark", "streamQuality"}
-pictures = {}                            # nome stream -> ultima foto (jpeg)
+pictures = {}                            # nome stream -> (ultima foto jpeg, quando e' cambiata)
 
 
 def log(*a):
@@ -57,8 +57,9 @@ def discover():
                 continue
             cams[serial] = name
             pic = picture_bytes(props.get("picture"))
-            if pic:
-                pictures[stream_name(cams[serial])] = pic
+            sname = stream_name(cams[serial])
+            if pic and (sname not in pictures or pictures[sname][0] != pic):
+                pictures[sname] = (pic, time.time())
         return cams
     finally:
         ws.close()
@@ -88,14 +89,17 @@ class Live(BaseHTTPRequestHandler):
     def do_GET(self):
         m = re.fullmatch(r"/snap/([^/?]+)(\?.*)?", self.path)
         if m:
-            pic = pictures.get(urllib.parse.unquote(m.group(1)))
-            if not pic:
+            entry = pictures.get(urllib.parse.unquote(m.group(1)))
+            if not entry:
                 self.send_error(404)
                 return
+            pic, changed = entry
             self.send_response(200)
             self.send_header("Content-Type", "image/jpeg")
             self.send_header("Content-Length", str(len(pic)))
             self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Expose-Headers", "Last-Modified")
+            self.send_header("Last-Modified", self.date_time_string(changed))
             self.send_header("Cache-Control", "no-cache")
             self.end_headers()
             self.wfile.write(pic)

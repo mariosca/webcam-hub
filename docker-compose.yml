@@ -13,6 +13,17 @@ services:
     # go2rtc.yaml arriva da GitHub; local.yaml (solo sul server) contiene le telecamere aggiunte da te
     command: ["sh", "-c", "touch /config/local.yaml && exec go2rtc -config /config/go2rtc.yaml -config /config/local.yaml"]
 
+  # Ultima immagine di ogni telecamera, uguale per tutti i dispositivi
+  posters:
+    image: python:3.13-alpine
+    container_name: webcam-hub-posters
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./bridge:/bridge:ro
+      - ./data/posters:/data/posters
+    command: ["python3", "-u", "/bridge/posters.py"]
+
   # Ponte per Netatmo (si attiva solo se nel file .env ci sono le chiavi Netatmo)
   netatmo:
     image: python:3.13-alpine

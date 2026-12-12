@@ -108,7 +108,16 @@ setInterval(() => {
 }, 10000);
 let zoomName = null;
 const SNAP_PORTS = { Eufy_: 8092, Blink_: 8093 };   // porte dei ponti che servono le foto
-function onDemand(name) { return Object.keys(SNAP_PORTS).some((p) => name.startsWith(p)); }
+function hasSnap(name) { return Object.keys(SNAP_PORTS).some((p) => name.startsWith(p)); }
+// telecamere a corrente: la diretta parte subito anche se sono Eufy/Blink
+const ALWAYS_LIVE = ['chiostro', 'cucina'];
+function onDemand(name) {
+  const n = name.toLowerCase();
+  return hasSnap(name) && !ALWAYS_LIVE.some((w) => n.includes(w));
+}
+function posterURL(name) {      // ultima immagine salvata dal server (uguale su tutti i dispositivi)
+  return `${location.protocol}//${location.hostname}:8094/poster/${encodeURIComponent(name)}?t=${Date.now()}`;
+}
 function snapURL(name) {
   const port = SNAP_PORTS[Object.keys(SNAP_PORTS).find((p) => name.startsWith(p))];
   return `${location.protocol}//${location.hostname}:${port}/snap/${encodeURIComponent(name)}?t=${Date.now()}`;
@@ -131,18 +140,13 @@ function buildGrid() {
     const img = document.createElement('img');
     img.className = 'poster';
     img.alt = '';
-    const saved = storedPoster(name);
     if (onDemand(name)) {
       tile.dataset.ondemand = '1';
       tile.dataset.state = 'idle';
       tile.querySelector('.status').textContent = 'Tocca per la diretta';
-      // prima la foto del ponte (piu' recente), se manca quella salvata qui
-      img.onerror = () => { if (saved && img.src !== saved) img.src = saved; else img.remove(); };
-      img.src = snapURL(name);
-    } else if (saved) {
-      img.src = saved;
     }
-    if (img.getAttribute('src')) tile.insertBefore(img, tile.querySelector('.status'));
+    tile.insertBefore(img, tile.querySelector('.status'));
+    loadPoster(img, name);
     tile.addEventListener('click', () => openZoom(name));
     grid.appendChild(tile);
   }
@@ -169,6 +173,34 @@ function stopTile(name) {
   const p = players.get(name);
   if (p) { p.close(); players.delete(name); }
 }
+
+// Prova in ordine: immagine del server, foto del cloud (Eufy/Blink), immagine salvata su questo dispositivo.
+// Tra server e cloud sceglie la piu' recente.
+async function loadPoster(img, name) {
+  const candidates = [];
+  for (const url of [posterURL(name), hasSnap(name) ? snapURL(name) : null]) {
+    if (!url) continue;
+    try {
+      const r = await fetch(url, { cache: 'no-store' });
+      if (r.ok) candidates.push({ blob: await r.blob(), time: Date.parse(r.headers.get('Last-Modified')) || 0 });
+    } catch (e) { /* non disponibile */ }
+  }
+  candidates.sort((a, b) => b.time - a.time);
+  if (candidates.length) {
+    const old = img.dataset.blob;
+    img.src = img.dataset.blob = URL.createObjectURL(candidates[0].blob);
+    if (old) URL.revokeObjectURL(old);
+  } else if (!img.getAttribute('src')) {
+    const saved = storedPoster(name);
+    if (saved) img.src = saved; else img.removeAttribute('src');
+  }
+}
+
+// Aggiorna le immagini dei riquadri non in diretta ogni minuto
+setInterval(() => {
+  if (document.hidden) return;
+  grid.querySelectorAll('.tile:not([data-state="live"])').forEach((t) => loadPoster(t.querySelector('img.poster'), t.dataset.name));
+}, 60000);
 
 function startAll() { grid.querySelectorAll('.tile:not([data-ondemand])').forEach(startTile); }
 function stopAll() { for (const name of [...players.keys()]) stopTile(name); }

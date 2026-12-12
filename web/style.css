@@ -29,3 +29,4 @@ button.on { background: #eee; color: #000; }
 .tile[data-state="idle"] .status { color: #fff; text-shadow: 0 1px 3px #000; font-weight: 600; }
 .tile[data-state="live"] .poster { display: none; }
 .tile[data-state="loading"] .status, .tile:not([data-state]) .status { text-shadow: 0 1px 3px #000; color: #fff; }
+.tile .poster:not([src]) { display: none; }

@@ -4,7 +4,7 @@ Usa il collegamento salvato da blink_login.py. Aggiunge ogni telecamera a go2rtc
 come "Blink_<nome>"; nella griglia si vede l'ultima foto, e la diretta parte
 solo quando la tocchi (Blink la concede per pochi minuti per volta).
 """
-import asyncio, json, os, re, time, urllib.parse
+import asyncio, email.utils, json, os, re, time, urllib.parse
 from aiohttp import ClientSession, web
 from blinkpy.blinkpy import Blink
 from blinkpy.auth import Auth
@@ -16,7 +16,7 @@ PORT = int(os.environ.get("BLINK_BRIDGE_PORT", "8093"))
 REFRESH_EVERY = 300
 
 blink = None
-pictures = {}                    # nome stream -> jpeg
+pictures = {}                    # nome stream -> (jpeg, quando e' cambiata)
 
 
 def log(*a):
@@ -53,8 +53,9 @@ async def refresh_loop(session):
             await blink.refresh(force_cache=True)
             for name, cam in blink.cameras.items():
                 img = cam.image_from_cache
-                if img:
-                    pictures[stream_name(name)] = img
+                sname = stream_name(name)
+                if img and (sname not in pictures or pictures[sname][0] != img):
+                    pictures[sname] = (img, time.time())
             await blink.save(FILE)                 # salva i token rinnovati
             await ensure_streams(session)
         except Exception as e:
@@ -63,11 +64,14 @@ async def refresh_loop(session):
 
 
 async def snap(request):
-    pic = pictures.get(request.match_info["name"])
-    if not pic:
+    entry = pictures.get(request.match_info["name"])
+    if not entry:
         raise web.HTTPNotFound()
+    pic, changed = entry
     return web.Response(body=pic, content_type="image/jpeg",
-                        headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache"})
+                        headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-cache",
+                                 "Access-Control-Expose-Headers": "Last-Modified",
+                                 "Last-Modified": email.utils.formatdate(changed, usegmt=True)})
 
 
 async def live(request):
