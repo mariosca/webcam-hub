@@ -412,7 +412,7 @@ async function openArchive() {
       if (it.label) {
         const tag = document.createElement('span');
         tag.className = 'tag';
-        tag.textContent = { auto: '🚗 Auto', moto: '🏍️ Moto', bus: '🚌 Bus' }[it.label] || it.label;
+        tag.textContent = { auto: '🚗 Auto', moto: '🏍️ Moto', bus: '🚌 Bus', persona: '🚶 Persona' }[it.label] || it.label;
         row.querySelector('b').after(tag);
       }
       row.querySelector('.row-time').textContent = ora;

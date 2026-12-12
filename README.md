@@ -121,9 +121,12 @@ da guardare, scaricare o eliminare.
 Limiti (in `docker-compose.yml`, servizio `recorder`): al massimo 5 GB di filmati e 30 giorni;
 oltre, i filmati più vecchi si cancellano da soli.
 
-## Riconoscimento auto di notte (campanello Netatmo)
+## Registrazioni automatiche (auto e persone)
 
-Il servizio `auto` dalle 00:00 alle 06:00 guarda una foto al secondo del campanello Netatmo.
-Se vede un'auto, una moto o un bus in movimento registra 30 secondi e li salva nell'Archivio
-con l'etichetta "Auto". Un'auto parcheggiata e ferma non fa partire niente.
-Orari e durata si cambiano in `docker-compose.yml` (AUTO_START, AUTO_END, AUTO_SECONDS).
+Il servizio `auto` guarda alcune telecamere in certi orari e, se vede un'auto o una persona
+nuova o in movimento, registra qualche secondo nell'Archivio (etichetta "Auto" o "Persona").
+Nessuna notifica. Le regole sono in `docker-compose.yml`, voce `AUTO_RULES`:
+
+    netatmo:auto:0-6:30, giardino:persona:22-6:60
+
+cioe' campanello Netatmo: auto dalle 00 alle 06, 30 secondi; Tapo Giardino: persone dalle 22 alle 06, 1 minuto.

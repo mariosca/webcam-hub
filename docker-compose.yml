@@ -42,7 +42,7 @@ services:
       - ./data/recordings:/data/recordings
     entrypoint: ["python3", "-u", "/bridge/recorder.py"]
 
-  # Riconoscimento auto di notte sul campanello Netatmo: registra 30 secondi nell'Archivio
+  # Registrazioni automatiche nell'Archivio: auto sul campanello Netatmo (00-06), persone sulla Tapo Giardino (22-06)
   auto:
     build:
       context: ./bridge
@@ -54,9 +54,8 @@ services:
     cpus: 1.0                   # usa al massimo un processore
     environment:
       TZ: Europe/Rome
-      AUTO_START: "0"           # dalle 00:00...
-      AUTO_END: "6"             # ...alle 06:00
-      AUTO_SECONDS: "30"        # durata della registrazione
+      # telecamera : cosa (auto o persona) : orario : secondi di registrazione
+      AUTO_RULES: "netatmo:auto:0-6:30, giardino:persona:22-6:60"
     volumes:
       - ./bridge:/bridge:ro
     command: ["python3", "-u", "/bridge/auto_detect.py"]
