@@ -13,6 +13,11 @@ from eufy_ws import EufyWS
 WS = os.environ.get("EUFY_WS_URL", "ws://127.0.0.1:3000")
 GO2RTC = os.environ.get("GO2RTC_URL", "http://127.0.0.1:1984")
 PORT = int(os.environ.get("EUFY_BRIDGE_PORT", "8092"))
+# Nomi da non mostrare, separati da virgola (es. EUFY_EXCLUDE=Zaino)
+EXCLUDE = {n.strip().lower() for n in os.environ.get("EUFY_EXCLUDE", "").split(",") if n.strip()}
+# Proprieta' che hanno solo le telecamere: serve a scartare localizzatori, sensori, campanelli senza video...
+CAMERA_PROPS = {"motionDetection", "videoStreamingQuality", "videoRecordingQuality", "nightvision",
+                "autoNightvision", "watermark", "streamQuality"}
 pictures = {}                            # nome stream -> ultima foto (jpeg)
 
 
@@ -46,7 +51,11 @@ def discover():
             if isinstance(serial, dict):
                 serial = serial.get("serialNumber")
             props = ws.command("device.get_properties", serialNumber=serial).get("properties", {})
-            cams[serial] = props.get("name") or serial
+            name = props.get("name") or serial
+            if name.lower() in EXCLUDE or not CAMERA_PROPS & set(props):
+                log("non e' una telecamera, la salto:", name)
+                continue
+            cams[serial] = name
             pic = picture_bytes(props.get("picture"))
             if pic:
                 pictures[stream_name(cams[serial])] = pic
@@ -57,6 +66,11 @@ def discover():
 
 def ensure(cams):
     existing = json.loads(urllib.request.urlopen(GO2RTC + "/api/streams", timeout=10).read())
+    wanted = {stream_name(n) for n in cams.values()}
+    for old in [n for n in existing if n.startswith("Eufy_") and n not in wanted]:
+        urllib.request.urlopen(urllib.request.Request(
+            GO2RTC + "/api/streams?" + urllib.parse.urlencode({"src": old}), method="DELETE"), timeout=10)
+        log("tolta da go2rtc:", old)
     for serial, name in cams.items():
         sname = stream_name(name)
         src = f"ffmpeg:http://127.0.0.1:{PORT}/eufy/{urllib.parse.quote(serial)}#video=copy"
