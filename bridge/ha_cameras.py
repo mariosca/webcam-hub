@@ -17,7 +17,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HA_URL = os.environ.get("HA_URL", "").rstrip("/")
 HA_TOKEN = os.environ.get("HA_TOKEN", "").strip()
-WORDS = [w.strip().lower() for w in os.environ.get("HA_CAMERAS", "canary").split(",") if w.strip()]
+# parole da cercare, separate da virgola; "parola=NomeStream" sceglie anche il nome nella griglia
+ITEMS = [w.strip() for w in os.environ.get("HA_CAMERAS", "canary").split(",") if w.strip()]
+WORDS = [w.split("=")[0].strip().lower() for w in ITEMS]
+NAMES = {w.split("=")[0].strip().lower(): w.split("=", 1)[1].strip() for w in ITEMS if "=" in w}
 GO2RTC = os.environ.get("GO2RTC_URL", "http://127.0.0.1:1984")
 PORT = int(os.environ.get("HA_BRIDGE_PORT", "8096"))
 cams = {}            # nome stream -> entita' Home Assistant
@@ -34,6 +37,8 @@ def ha(path, timeout=15):
 
 def stream_name(entity, friendly):
     word = next((w for w in WORDS if w in (entity + " " + friendly).lower()), "ha")
+    if word in NAMES:
+        return NAMES[word]
     clean = re.sub(r"[^A-Za-z0-9]+", "_", friendly).strip("_") or entity.split(".", 1)[1]
     prefix = word.capitalize()
     if clean.lower().startswith(prefix.lower()):
@@ -55,7 +60,7 @@ def discover():
 
 def ensure():
     existing = json.loads(urllib.request.urlopen(GO2RTC + "/api/streams", timeout=10).read())
-    prefixes = tuple(w.capitalize() + "_" for w in WORDS)
+    prefixes = tuple(w.capitalize() + "_" for w in WORDS) + tuple(n.split("_")[0] + "_" for n in NAMES.values())
     for old in [n for n in existing if n.startswith(prefixes) and n not in cams]:
         urllib.request.urlopen(urllib.request.Request(
             GO2RTC + "/api/streams?" + urllib.parse.urlencode({"src": old}), method="DELETE"), timeout=10)
