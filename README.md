@@ -57,6 +57,15 @@ Dopo ogni modifica: `docker compose restart`.
 
 Per controllare che una telecamera risponda: `http://<nome-della-VM>:1984/api/streams` elenca le telecamere configurate.
 
+## Telecamere aggiunte solo sul server (Tapo e altre RTSP)
+
+Per non mescolarle con i file di GitHub, le telecamere di casa si scrivono in `config/local.yaml`
+(esempio in `config/local.yaml.example`), con le password nel file `.env`. Poi `docker compose restart go2rtc`.
+
+**Tapo**: nell'app Tapo, *Impostazioni della telecamera > Impostazioni avanzate > Account della telecamera*,
+crea utente e password (solo lettere e numeri). Indirizzi: `rtsp://UTENTE:PASSWORD@IP:554/stream1`
+(piena qualita') e `.../stream2` (leggera). I modelli Tapo a batteria non hanno RTSP.
+
 ## Netatmo
 
 1. Su [dev.netatmo.com](https://dev.netatmo.com) crea un'app (*My apps > Create*).

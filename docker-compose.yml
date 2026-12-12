@@ -8,8 +8,10 @@ services:
     network_mode: host          # serve per WebRTC e per raggiungere le telecamere in rete locale
     env_file: .env              # password delle telecamere (file NON salvato su GitHub)
     volumes:
-      - ./config/go2rtc.yaml:/config/go2rtc.yaml
+      - ./config:/config
       - ./web:/web:ro
+    # go2rtc.yaml arriva da GitHub; local.yaml (solo sul server) contiene le telecamere aggiunte da te
+    command: ["sh", "-c", "touch /config/local.yaml && exec go2rtc -config /config/go2rtc.yaml -config /config/local.yaml"]
 
   # Ponte per Netatmo (si attiva solo se nel file .env ci sono le chiavi Netatmo)
   netatmo:
