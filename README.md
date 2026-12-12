@@ -12,7 +12,7 @@ Prossimi passi: Netatmo, Eufy senza RTSP, Blink, Psync (vedi il piano nel proget
 
 ## 1. Creare la VM su Proxmox
 
-1. Scarica l'immagine di **Debian 12** (netinst) dentro Proxmox: *local > ISO Images > Download from URL*.
+1. Scarica l'immagine di **Debian** (versione attuale, file `netinst`) dentro Proxmox: *local > ISO Images > Download from URL*.
 2. *Create VM*: 2 CPU, 2 GB di RAM, 16 GB di disco, rete sul bridge di casa (di solito `vmbr0`).
 3. Installa Debian senza ambiente grafico, con il server SSH.
 
