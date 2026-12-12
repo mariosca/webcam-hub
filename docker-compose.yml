@@ -55,7 +55,7 @@ services:
     environment:
       TZ: Europe/Rome
       # telecamera : cosa (auto o persona) : orario : secondi di registrazione
-      AUTO_RULES: "netatmo:auto:0-6:30, giardino:persona:22-6:60"
+      AUTO_RULES: "netatmo:auto:0-6:30, giardino:persona:22-6:60, fucci:persona:1-6:30"
     volumes:
       - ./bridge:/bridge:ro
     command: ["python3", "-u", "/bridge/auto_detect.py"]
