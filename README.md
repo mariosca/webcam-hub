@@ -57,6 +57,18 @@ Dopo ogni modifica: `docker compose restart`.
 
 Per controllare che una telecamera risponda: `http://<nome-della-VM>:1984/api/streams` elenca le telecamere configurate.
 
+## Netatmo
+
+1. Su [dev.netatmo.com](https://dev.netatmo.com) crea un'app (*My apps > Create*).
+2. Nella pagina dell'app, *Token generator*: spunta i permessi delle telecamere
+   (`read_camera`, `access_camera`, `read_presence`, `access_presence`, `read_doorbell`, `access_doorbell`)
+   e genera il token.
+3. Scrivi nel file `.env`: `NETATMO_CLIENT_ID`, `NETATMO_CLIENT_SECRET` e il **refresh token**.
+4. `docker compose up -d`. Le telecamere compaiono nella griglia come `Netatmo_<nome>`.
+
+Il ponte (`bridge/netatmo_bridge.py`) rinnova da solo il collegamento e il link della diretta.
+Per vedere cosa sta facendo: `docker logs webcam-hub-netatmo`.
+
 ## Come funziona
 
 - **go2rtc** riceve i video delle telecamere e li manda al browser in WebRTC (ritardo minimo);

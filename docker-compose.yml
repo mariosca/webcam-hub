@@ -10,3 +10,17 @@ services:
     volumes:
       - ./config/go2rtc.yaml:/config/go2rtc.yaml
       - ./web:/web:ro
+
+  # Ponte per Netatmo (si attiva solo se nel file .env ci sono le chiavi Netatmo)
+  netatmo:
+    image: python:3.13-alpine
+    container_name: webcam-hub-netatmo
+    restart: unless-stopped
+    network_mode: host
+    env_file: .env
+    environment:
+      TOKEN_FILE: /data/netatmo_token.json
+    volumes:
+      - ./bridge:/bridge:ro
+      - ./data:/data
+    command: ["python3", "-u", "/bridge/netatmo_bridge.py"]
