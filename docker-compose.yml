@@ -1,0 +1,12 @@
+# Webcam Hub - prototipo
+# Avvio:  docker compose up -d
+services:
+  go2rtc:
+    image: alexxit/go2rtc:1.10.0
+    container_name: webcam-hub
+    restart: unless-stopped
+    network_mode: host          # serve per WebRTC e per raggiungere le telecamere in rete locale
+    env_file: .env              # password delle telecamere (file NON salvato su GitHub)
+    volumes:
+      - ./config/go2rtc.yaml:/config/go2rtc.yaml
+      - ./web:/web:ro

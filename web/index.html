@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Telecamere">
+  <meta name="theme-color" content="#000000">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" href="icon-180.png">
+  <link rel="stylesheet" href="style.css">
+  <title>Telecamere</title>
+</head>
+<body>
+  <header>
+    <h1>Telecamere</h1>
+    <div class="layout" role="group" aria-label="Riquadri per riga">
+      <button data-cols="1">1</button>
+      <button data-cols="2">2</button>
+      <button data-cols="3">3</button>
+    </div>
+  </header>
+
+  <main id="grid" aria-live="polite"></main>
+  <p id="message" hidden></p>
+
+  <div id="zoom" hidden>
+    <video id="zoom-video" playsinline autoplay muted></video>
+    <div class="zoom-bar">
+      <span id="zoom-name"></span>
+      <button id="zoom-audio">Audio</button>
+      <button id="zoom-close">Chiudi</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+:root { color-scheme: dark; --gap: 6px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #000; color: #eee;
+  font: 15px -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif; }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+header { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; }
+h1 { font-size: 20px; margin: 0; }
+button { font: inherit; color: #eee; background: #222; border: 1px solid #444; border-radius: 8px; padding: 6px 12px; }
+button.on { background: #eee; color: #000; }
+.layout button { min-width: 40px; }
+#grid { display: grid; gap: var(--gap); padding: 0 var(--gap) var(--gap); grid-template-columns: repeat(var(--cols, 2), 1fr); }
+.tile { position: relative; aspect-ratio: 16 / 9; background: #111; border-radius: 8px; overflow: hidden; }
+.tile video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tile .label { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 8px; font-size: 13px;
+  background: linear-gradient(transparent, rgba(0,0,0,.7)); display: flex; align-items: center; gap: 6px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #888; flex: none; }
+.tile[data-state="live"] .dot { background: #3c3; }
+.tile[data-state="error"] .dot { background: #e33; }
+.tile .status { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 13px; color: #aaa; pointer-events: none; }
+.tile[data-state="live"] .status { display: none; }
+#message { padding: 24px; text-align: center; color: #aaa; }
+#zoom { position: fixed; inset: 0; background: #000; z-index: 10; display: flex; flex-direction: column; }
+#zoom[hidden] { display: none; }
+#zoom video { flex: 1; width: 100%; min-height: 0; object-fit: contain; }
+.zoom-bar { display: flex; gap: 8px; align-items: center; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+#zoom-name { flex: 1; }

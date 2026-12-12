@@ -1,0 +1,65 @@
+# Webcam Hub
+
+Una sola app sull'iPhone per vedere in diretta le telecamere di casa, di marche diverse, in una griglia.
+Prototipo che gira su una VM del server Proxmox di casa e si apre dal telefono tramite Tailscale.
+
+Cosa c'e' oggi:
+- la griglia per iPhone (1, 2 o 3 riquadri per riga, tocco per ingrandire, audio a richiesta);
+- il collegamento alle telecamere che offrono un flusso video locale (Ezviz, ISIWI, alcune Eufy);
+- una telecamera "Prova" con un video finto, per controllare che tutto funzioni.
+
+Prossimi passi: Netatmo, Eufy senza RTSP, Blink, Psync (vedi il piano nel progetto).
+
+## 1. Creare la VM su Proxmox
+
+1. Scarica l'immagine di **Debian 12** (netinst) dentro Proxmox: *local > ISO Images > Download from URL*.
+2. *Create VM*: 2 CPU, 2 GB di RAM, 16 GB di disco, rete sul bridge di casa (di solito `vmbr0`).
+3. Installa Debian senza ambiente grafico, con il server SSH.
+
+## 2. Preparare la VM (una volta sola)
+
+Collegati alla VM e lancia:
+
+```bash
+# Docker
+curl -fsSL https://get.docker.com | sudo sh
+sudo usermod -aG docker $USER   # poi esci e rientra
+
+# Tailscale (la VM entra nella tua rete Tailscale)
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+```
+
+## 3. Installare Webcam Hub
+
+```bash
+git clone https://github.com/mariosca/webcam-hub.git
+cd webcam-hub
+cp .env.example .env
+nano .env                  # scrivi qui le password delle telecamere
+nano config/go2rtc.yaml    # togli il # davanti alle tue telecamere e metti gli indirizzi giusti
+docker compose up -d
+```
+
+Le password stanno solo nel file `.env` sulla VM: non vengono mai caricate su GitHub.
+
+## 4. Aprirla sull'iPhone
+
+1. Sull'iPhone accendi Tailscale.
+2. In Safari apri `http://<nome-della-VM>:1984` (il nome lo trovi nell'app Tailscale).
+3. Tocca *Condividi > Aggiungi alla schermata Home*. Da li' si apre come un'app.
+
+## Aggiungere una telecamera
+
+Nel file `config/go2rtc.yaml`, sotto `streams:`, ogni telecamera ha un nome e un indirizzo.
+Se aggiungi anche `nome_hd`, la griglia usa la versione leggera e l'ingrandimento quella in piena qualita'.
+Dopo ogni modifica: `docker compose restart`.
+
+Per controllare che una telecamera risponda: `http://<nome-della-VM>:1984/api/streams` elenca le telecamere configurate.
+
+## Come funziona
+
+- **go2rtc** riceve i video delle telecamere e li manda al browser in WebRTC (ritardo minimo);
+  se WebRTC non va, la griglia passa da sola a HLS, che Safari riproduce sempre.
+- La web app e' nella cartella `web/`: HTML, CSS e JavaScript semplici, senza strumenti di compilazione.
+- Quando l'app va in secondo piano i video si chiudono, per risparmiare batteria e banda.

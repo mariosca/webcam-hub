@@ -1,0 +1,35 @@
+# Configurazione di go2rtc per Webcam Hub.
+# Le password NON vanno scritte qui: si scrivono nel file .env
+# e qui si richiamano con ${NOME_VARIABILE}.
+
+api:
+  listen: ":1984"        # la web app risponde su http://<indirizzo-VM>:1984
+  static_dir: "/web"     # la griglia per iPhone
+
+rtsp:
+  listen: ":8554"
+
+webrtc:
+  listen: ":8555"
+  candidates:
+    - stun:8555          # indirizzo trovato in automatico
+
+# --- Telecamere -------------------------------------------------------
+# Per ogni telecamera si possono dare due flussi:
+#   nome      -> qualita' leggera, usata nella griglia
+#   nome_hd   -> piena qualita', usata quando tocchi per ingrandire
+# Il nome compare sotto il riquadro (i trattini basse diventano spazi).
+
+streams:
+  # Telecamera di prova: un video finto per controllare che tutto funzioni.
+  # Cancellala quando hai aggiunto le tue.
+  Prova: ffmpeg:virtual?video=testsrc&size=640x360#video=h264
+
+  # Ezviz (attiva RTSP nell'app: Impostazioni > LAN Live View > Local Server Settings)
+  # La password e' il "codice di verifica" sull'etichetta della telecamera.
+  # Ezviz_Ingresso:    rtsp://admin:${EZVIZ_INGRESSO_PASS}@192.168.1.50:554/Streaming/Channels/102
+  # Ezviz_Ingresso_hd: rtsp://admin:${EZVIZ_INGRESSO_PASS}@192.168.1.50:554/Streaming/Channels/101
+
+  # ISIWI (VulTech) via ONVIF: go2rtc trova da solo l'indirizzo del video.
+  # ISIWI_Giardino:    onvif://admin:${ISIWI_GIARDINO_PASS}@192.168.1.60:8899?subtype=1
+  # ISIWI_Giardino_hd: onvif://admin:${ISIWI_GIARDINO_PASS}@192.168.1.60:8899
