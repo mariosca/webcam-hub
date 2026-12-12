@@ -383,12 +383,27 @@ function fmtDay(d) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
+// Numerino rosso su Archivio: filmati non ancora guardati (vale per tutti i dispositivi)
+async function updateBadge(data) {
+  try {
+    if (!data) data = await (await fetch(recURL('/rec/list'), { cache: 'no-store' })).json();
+    const n = data.days.reduce((t, d) => t + d.items.filter((it) => !it.seen && !it.recording).length, 0);
+    const b = document.getElementById('archive-badge');
+    b.textContent = n > 99 ? '99+' : n;
+    b.hidden = n === 0;
+  } catch (e) { /* archivio non raggiungibile: niente numerino */ }
+}
+setInterval(() => { if (!document.hidden) updateBadge(); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updateBadge(); });
+updateBadge();
+
 async function openArchive() {
   archive.hidden = false;
   archiveList.innerHTML = '<p class="sheet-info">Caricamento...</p>';
   let data;
   try { data = await (await fetch(recURL('/rec/list'), { cache: 'no-store' })).json(); }
   catch (e) { archiveList.innerHTML = '<p class="sheet-info">L\'archivio non risponde.</p>'; return; }
+  updateBadge(data);
   document.getElementById('archive-info').textContent =
     `Spazio usato ${fmtSize(data.used)} su ${fmtSize(data.max)}. I filmati più vecchi di ${data.keep_days} giorni si cancellano da soli.`;
   archiveList.innerHTML = '';
@@ -425,7 +440,15 @@ async function openArchive() {
           openArchive();
         });
       } else {
-        row.addEventListener('click', () => openPlayer(it.id, cam + ' · ' + fmtDay(day.date) + ' ' + ora));
+        if (!it.seen) row.classList.add('unseen');
+        row.addEventListener('click', () => {
+          openPlayer(it.id, cam + ' · ' + fmtDay(day.date) + ' ' + ora);
+          if (!it.seen) {
+            it.seen = true;
+            row.classList.remove('unseen');
+            fetch(recURL('/rec/seen?id=' + encodeURIComponent(it.id)), { method: 'POST' }).then(() => updateBadge()).catch(() => {});
+          }
+        });
       }
       box.appendChild(row);
     }

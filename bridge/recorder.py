@@ -160,9 +160,24 @@ def recordings():
             days.setdefault(day, []).append({
                 "id": f"{day}/{f[:-4]}", "cam": meta.get("cam"), "start": meta.get("start"),
                 "seconds": meta.get("seconds"), "size": os.path.getsize(p), "label": meta.get("label"),
+                "seen": bool(meta.get("seen")),
                 "recording": meta.get("seconds") is None and any(a["path"] == p for a in active.values()),
             })
     return days
+
+
+def mark_seen(rid):
+    if not ID_RE.match(rid):
+        return False
+    p = os.path.join(DIR, rid + ".json")
+    try:
+        with open(p) as f:
+            meta = json.load(f)
+    except Exception:
+        return False
+    meta["seen"] = True
+    write_meta(p[:-5] + ".mp4", meta)
+    return True
 
 
 def used_bytes():
@@ -252,6 +267,10 @@ class Handler(BaseHTTPRequestHandler):
                 secs = (q.get("seconds") or [None])[0]
                 label = (q.get("label") or [None])[0]
                 return self.send_json({"ok": True, "start": start(name, int(secs) if secs else None, label)})
+            if path == "/rec/seen":                       # filmato guardato: toglie il numerino
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                rid = (q.get("id") or [""])[0]
+                return self.send_json({"ok": mark_seen(rid)})
             if path == "/rec/stop" and name:
                 return self.send_json({"ok": stop(name)})
         except ValueError as e:
