@@ -30,3 +30,5 @@ button.on { background: #eee; color: #000; }
 .tile[data-state="live"] .poster { display: none; }
 .tile[data-state="loading"] .status, .tile:not([data-state]) .status { text-shadow: 0 1px 3px #000; color: #fff; }
 .tile .poster:not([src]) { display: none; }
+.luogo { grid-column: 1 / -1; margin: 14px 2px 2px; font-size: 15px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #9aa3ad; }
+.luogo:first-child { margin-top: 4px; }

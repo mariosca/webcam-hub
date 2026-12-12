@@ -83,7 +83,21 @@ function waitFrames(video, ms) {
 
 // ---------- Griglia ----------
 
-function label(name) { return name.replace(/_/g, ' '); }
+function label(name) { return name.replace(/^(Eufy|Blink|Netatmo|Tapo)_/, '').replace(/_/g, ' '); }
+
+// ---------- Luoghi ----------
+// Ogni telecamera va nel luogo che contiene una delle sue parole chiave (nome senza maiuscole).
+const LUOGHI = [
+  ['Cerbara', []],
+  ['Castello', []],
+  ['Perugia', []],
+  ['Ponte Felcino', []],
+];
+function luogo(name) {
+  const n = name.toLowerCase();
+  const i = LUOGHI.findIndex(([, parole]) => parole.some((w) => n.includes(w)));
+  return i < 0 ? LUOGHI.length : i;   // le non assegnate vanno in fondo, in "Altre"
+}
 
 // ---------- Ultima immagine ----------
 // Ogni riquadro mostra l'ultima immagine vista di quella telecamera (salvata su questo dispositivo)
@@ -131,7 +145,17 @@ function buildGrid() {
     return;
   }
   message.hidden = true;
+  names.sort((a, b) => luogo(a) - luogo(b) || (a === 'Prova') - (b === 'Prova') || label(a).localeCompare(label(b)));
+  let ultimo = -1;
   for (const name of names) {
+    const g = luogo(name);
+    if (g !== ultimo) {
+      ultimo = g;
+      const h = document.createElement('h2');
+      h.className = 'luogo';
+      h.textContent = g < LUOGHI.length ? LUOGHI[g][0] : 'Altre';
+      grid.appendChild(h);
+    }
     const tile = document.createElement('div');
     tile.className = 'tile';
     tile.dataset.name = name;
