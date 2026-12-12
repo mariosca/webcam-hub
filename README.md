@@ -67,6 +67,8 @@ Per controllare che una telecamera risponda: `http://<nome-della-VM>:1984/api/st
 4. `docker compose up -d`. Le telecamere compaiono nella griglia come `Netatmo_<nome>`.
 
 Il ponte (`bridge/netatmo_bridge.py`) rinnova da solo il collegamento e il link della diretta.
+Il videocitofono Netatmo non offre la diretta tramite l'API: per lui il ponte mostra una foto aggiornata
+ogni secondo circa (le telecamere Welcome e Presence invece vanno in diretta vera).
 Per vedere cosa sta facendo: `docker logs webcam-hub-netatmo`.
 
 ## Come funziona

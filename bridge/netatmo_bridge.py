@@ -20,7 +20,10 @@ TOKEN_FILE = os.environ.get("TOKEN_FILE", "/data/netatmo_token.json")
 REFRESH_EVERY = 300                      # secondi tra un aggiornamento e l'altro
 CAMERA_TYPES = {"NACamera", "NOC", "NDB", "NSD", "NCO"}
 
+SNAPSHOT_TYPES = {"NDB"}                 # il videocitofono non da' la diretta via API: usiamo foto ravvicinate
+SNAPSHOT_INTERVAL = 1.0                  # secondi tra una foto e l'altra
 lock = threading.Lock()
+last_forced_refresh = 0
 cameras = {}                             # id -> {"name", "vpn_url"}
 token = {}
 
@@ -93,12 +96,14 @@ def refresh_cameras():
     for home in api_get("homesdata").get("homes", []):
         names = {m["id"]: m.get("name", m["id"]) for m in home.get("modules", [])
                  if m.get("type") in CAMERA_TYPES}
+        types = {m["id"]: m.get("type") for m in home.get("modules", [])}
         if not names:
             continue
         status = api_get("homestatus", home_id=home["id"])
         for m in status.get("home", {}).get("modules", []):
             if m.get("id") in names and m.get("vpn_url"):
-                found[m["id"]] = {"name": names[m["id"]], "vpn_url": m["vpn_url"].rstrip("/")}
+                found[m["id"]] = {"name": names[m["id"]], "vpn_url": m["vpn_url"].rstrip("/"),
+                                  "type": types.get(m["id"])}
         for cid, name in names.items():
             if cid not in found:
                 log("telecamera senza diretta in questo momento:", name)
@@ -118,7 +123,11 @@ def ensure_streams():
         items = list(cameras.items())
     for cid, cam in items:
         name = stream_name(cam["name"])
-        src = f"ffmpeg:http://127.0.0.1:{PORT}/hls/{urllib.parse.quote(cid, safe='')}.m3u8#video=copy#audio=opus"
+        qid = urllib.parse.quote(cid, safe='')
+        if cam.get("type") in SNAPSHOT_TYPES:
+            src = f"ffmpeg:http://127.0.0.1:{PORT}/mjpeg/{qid}#video=h264"
+        else:
+            src = f"ffmpeg:http://127.0.0.1:{PORT}/hls/{qid}.m3u8#video=copy#audio=opus"
         current = [p.get("url") for p in (existing.get(name) or {}).get("producers") or []]
         if current != [src]:
             q = urllib.parse.urlencode({"name": name, "src": src})
@@ -139,8 +148,9 @@ def playlist(cid, retry=True):
     except Exception as e:
         if not retry:
             raise
-        log("link della diretta scaduto, lo aggiorno:", e)
-        refresh_cameras()
+        log("link della diretta non valido:", e)
+        if not force_refresh():
+            raise
         return playlist(cid, retry=False)
     lines = []
     for line in text.splitlines():
@@ -151,8 +161,58 @@ def playlist(cid, retry=True):
     return "\n".join(lines) + "\n"
 
 
+def force_refresh():
+    """Aggiorna i link al massimo una volta al minuto."""
+    global last_forced_refresh
+    if time.time() - last_forced_refresh < 60:
+        return False
+    last_forced_refresh = time.time()
+    refresh_cameras()
+    return True
+
+
+def snapshot(cid):
+    with lock:
+        cam = cameras.get(cid)
+    if not cam:
+        return None
+    try:
+        return http("GET", cam["vpn_url"] + "/live/snapshot_720.jpg", timeout=10)
+    except Exception as e:
+        log("foto non disponibile:", e)
+        force_refresh()
+        return None
+
+
 class Handler(BaseHTTPRequestHandler):
+    def mjpeg(self, cid):
+        first = snapshot(cid)
+        if first is None:
+            self.send_error(502)
+            return
+        self.send_response(200)
+        self.send_header("Content-Type", "multipart/x-mixed-replace; boundary=frame")
+        self.end_headers()
+        img, fails = first, 0
+        try:
+            while fails < 30:
+                if img:
+                    self.wfile.write(b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                                     + str(len(img)).encode() + b"\r\n\r\n" + img + b"\r\n")
+                    self.wfile.flush()
+                    fails = 0
+                else:
+                    fails += 1
+                time.sleep(SNAPSHOT_INTERVAL)
+                img = snapshot(cid)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
     def do_GET(self):
+        m = re.fullmatch(r"/mjpeg/([^/]+)", self.path)
+        if m:
+            self.mjpeg(urllib.parse.unquote(m.group(1)))
+            return
         m = re.fullmatch(r"/hls/([^/]+)\.m3u8", self.path)
         if not m:
             self.send_error(404)
