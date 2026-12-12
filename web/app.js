@@ -476,7 +476,7 @@ async function openNotify() {
       <div class="step"><span class="n">4</span><span><b>Prova</b><small>Ti arriva subito una notifica con una foto.</small></span>
         <button class="btn-red" id="notify-test">Prova</button></div>
     </div>
-    <p class="sheet-info">Ogni telecamera manda al massimo una notifica ogni 2 minuti. Il campanello avvisa sempre. Le Blink avvisano solo quando l'impianto Blink è inserito.</p>`;
+    <p class="sheet-info">La notifica arriva solo quando suonano al campanello, con la foto di chi c'è alla porta.</p>`;
   notifyBody.querySelector('.topic').textContent = info.topic;
   document.getElementById('notify-copy').addEventListener('click', async (e) => {
     try { await navigator.clipboard.writeText(info.topic); e.target.textContent = 'Copiato ✓'; }
