@@ -29,7 +29,7 @@ last_forced_refresh = 0
 cameras = {}                             # id -> {"name", "vpn_url"}
 homes = set()                            # case Netatmo con telecamere (per leggere gli eventi)
 EVENTS_EVERY = 20                        # secondi tra un controllo degli eventi e l'altro
-RING_TYPES = {"incoming_call", "missed_call"}
+RING_TYPES = {"incoming_call", "missed_call", "accepted_call", "rtc", "call", "doorbell"}   # "rtc" = pulsante premuto
 MOTION_TYPES = {"movement", "human", "animal", "vehicle", "person"}
 MOTION_TEXT = {"human": "Persona rilevata", "person": "Persona rilevata", "animal": "Animale rilevato",
                "vehicle": "Veicolo rilevato", "movement": "Movimento rilevato"}
@@ -300,6 +300,7 @@ def events_loop():
                         name = (cameras.get(cid) or {}).get("name", "Netatmo")
                     etype = ev.get("type")
                     subtypes = {s.get("type") for s in ev.get("subevents") or []}
+                    log("evento Netatmo:", etype, sorted(t for t in subtypes if t))
                     if etype in RING_TYPES:
                         notify.send("🔔 Suona il campanello", name, event_image(ev, cid),
                                     key="ring:" + str(cid), cooldown=20, priority="urgent", log=print)
