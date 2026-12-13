@@ -80,11 +80,13 @@ def _upload_ha(image, log=print):
 def send_ha(title, message, image=None, priority="high", log=print, click=None):
     data = {"url": click or APP_URL, "clickAction": click or APP_URL,
             "push": {"sound": "default", "interruption-level": "time-sensitive" if priority in ("high", "urgent") else "active"}}
-    url = (_upload_ha(image, log) if image else None) or _save_image(image)
+    local = _save_image(image)                     # foto sul server delle telecamere (pagina a tutto schermo)
+    url = (_upload_ha(image, log) if image else None) or local
     if url:
-        data["image"] = url
-        # toccando la notifica Home Assistant mostra la foto (non apre l'app delle telecamere)
-        data["url"] = data["clickAction"] = url
+        data["image"] = url                        # miniatura nella notifica
+    if local:
+        # toccando la notifica si apre solo la foto, a tutto schermo
+        data["url"] = data["clickAction"] = local
     body = json.dumps({"title": title, "message": message, "data": data}).encode()
     req = urllib.request.Request(f"{HA_URL}/api/services/notify/{HA_NOTIFY}", data=body, method="POST",
                                  headers={"Authorization": "Bearer " + HA_TOKEN, "Content-Type": "application/json"})
