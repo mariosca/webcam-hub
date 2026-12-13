@@ -97,7 +97,8 @@ class Handler(BaseHTTPRequestHandler):
             with open(os.path.join(DIR, files[0]), "rb") as f:
                 image = f.read()
             cam = urllib.parse.unquote(files[0][:-4]).replace("_", " ")
-        ok = notify.send("Prova notifica", f"Foto di: {cam}" if cam else "Nessuna foto disponibile", image, log=print)
+        ok = notify.send("Prova notifica", f"Foto di: {cam}" if cam else "Nessuna foto disponibile", image, log=print,
+                         stream=urllib.parse.unquote(files[0][:-4]) if files else None)
         self.send_json({"ok": ok, "enabled": notify.enabled()})
 
     def do_GET(self):

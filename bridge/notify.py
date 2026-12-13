@@ -77,8 +77,8 @@ def _upload_ha(image, log=print):
         return None
 
 
-def send_ha(title, message, image=None, priority="high", log=print):
-    data = {"url": APP_URL, "clickAction": APP_URL,
+def send_ha(title, message, image=None, priority="high", log=print, click=None):
+    data = {"url": click or APP_URL, "clickAction": click or APP_URL,
             "push": {"sound": "default", "interruption-level": "time-sensitive" if priority in ("high", "urgent") else "active"}}
     url = (_upload_ha(image, log) if image else None) or _save_image(image)
     if url:
@@ -95,7 +95,7 @@ def send_ha(title, message, image=None, priority="high", log=print):
         return False
 
 
-def send(title, message, image=None, key=None, cooldown=None, priority="high", tags="", log=print):
+def send(title, message, image=None, key=None, cooldown=None, priority="high", tags="", log=print, stream=None):
     """Manda una notifica (con foto se c'e'). Restituisce True se e' partita."""
     if not enabled():
         return False
@@ -105,10 +105,12 @@ def send(title, message, image=None, key=None, cooldown=None, priority="high", t
             if time.time() - _last.get(key, 0) < cooldown:
                 return False
             _last[key] = time.time()
-    ok_ha = send_ha(title, message, image, priority, log) if ha_enabled() else False
+    # toccando la notifica si apre l'app direttamente sulla diretta di quella telecamera
+    click = APP_URL + ("#zoom=" + _up.quote(stream) if stream else "")
+    ok_ha = send_ha(title, message, image, priority, log, click) if ha_enabled() else False
     if not TOPIC:
         return ok_ha
-    params = {"title": title, "message": message, "priority": priority, "click": APP_URL}
+    params = {"title": title, "message": message, "priority": priority, "click": click}
     if tags:
         params["tags"] = tags
     if image:

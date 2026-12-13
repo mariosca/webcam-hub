@@ -28,7 +28,7 @@ lock = threading.Lock()
 last_forced_refresh = 0
 cameras = {}                             # id -> {"name", "vpn_url"}
 homes = set()                            # case Netatmo con telecamere (per leggere gli eventi)
-EVENTS_EVERY = 20                        # secondi tra un controllo degli eventi e l'altro
+EVENTS_EVERY = 10                        # secondi tra un controllo degli eventi e l'altro
 RING_TYPES = {"incoming_call", "missed_call", "rtc"}   # arrivano come sotto-evento di "outdoor"
 MOTION_TYPES = {"movement", "human", "animal", "vehicle", "person"}
 MOTION_TEXT = {"human": "Persona rilevata", "person": "Persona rilevata", "animal": "Animale rilevato",
@@ -303,7 +303,8 @@ def events_loop():
                     log("evento Netatmo:", etype, sorted(t for t in subtypes if t))
                     if etype in RING_TYPES or subtypes & RING_TYPES:
                         notify.send("🔔 Suona il campanello", name, event_image(ev, cid),
-                                    key="ring:" + str(cid), cooldown=90, priority="urgent", log=print)
+                                    key="ring:" + str(cid), cooldown=90, priority="urgent", log=print,
+                                    stream=stream_name(name))
                     elif notify.MOTION and (etype in MOTION_TYPES or subtypes & MOTION_TYPES):
                         kind = etype if etype in MOTION_TYPES else next(iter(subtypes & MOTION_TYPES))
                         notify.send(f"{MOTION_TEXT.get(kind, 'Movimento rilevato')}", name, event_image(ev, cid),

@@ -548,8 +548,18 @@ async function load() {
     streamNames = Object.keys(await res.json()).sort((a, b) => (a === 'Prova') - (b === 'Prova') || a.localeCompare(b));
     buildGrid();
     aggiornaMeteo();
+    apriDaNotifica();
   } catch (e) {
     showMessage('Il server delle telecamere non risponde. Controlla che Tailscale sia acceso.');
   }
 }
+// Aperta da una notifica (es. campanello): va subito sulla diretta di quella telecamera
+function apriDaNotifica() {
+  const m = location.hash.match(/^#zoom=(.+)$/);
+  if (!m) return;
+  const name = decodeURIComponent(m[1]);
+  history.replaceState(null, '', location.pathname);
+  if (streamNames.includes(name)) openZoom(name);
+}
+window.addEventListener('hashchange', apriDaNotifica);
 load();
