@@ -56,10 +56,31 @@ def _save_image(image):
     return IMAGE_BASE + name
 
 
+def _upload_ha(image, log=print):
+    """Carica la foto nei Media di Home Assistant: l'app dell'iPhone la scarica da li', anche fuori casa."""
+    name = "campanello-%d.jpg" % int(time.time())
+    boundary = "----webcamhub%d" % int(time.time() * 1000)
+    parts = [
+        f'--{boundary}\r\nContent-Disposition: form-data; name="media_content_id"\r\n\r\nmedia-source://media_source/local/.\r\n'.encode(),
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\nContent-Type: image/jpeg\r\n\r\n'.encode(),
+        image, f"\r\n--{boundary}--\r\n".encode()]
+    req = urllib.request.Request(f"{HA_URL}/api/media_source/local_source/upload", data=b"".join(parts), method="POST",
+                                 headers={"Authorization": "Bearer " + HA_TOKEN,
+                                          "Content-Type": "multipart/form-data; boundary=" + boundary})
+    try:
+        res = json.loads(urllib.request.urlopen(req, timeout=20).read() or b"{}")
+        mid = res.get("media_content_id", "")            # media-source://media_source/local/<nome>
+        path = mid.split("media_source/local/", 1)[-1] if "media_source/local/" in mid else name
+        return "/media/local/" + path
+    except Exception as e:
+        log(time.strftime("%H:%M:%S"), "foto non caricata su Home Assistant:", e)
+        return None
+
+
 def send_ha(title, message, image=None, priority="high", log=print):
     data = {"url": APP_URL, "clickAction": APP_URL,
             "push": {"sound": "default", "interruption-level": "time-sensitive" if priority in ("high", "urgent") else "active"}}
-    url = _save_image(image)
+    url = (_upload_ha(image, log) if image else None) or _save_image(image)
     if url:
         data["image"] = url
     body = json.dumps({"title": title, "message": message, "data": data}).encode()
